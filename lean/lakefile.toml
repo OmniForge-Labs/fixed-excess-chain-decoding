@@ -1,0 +1,9 @@
+name = "optimal_measurement_paper3"
+version = "0.1.0"
+defaultTargets = ["OptimalMeasurementPaper3", "OptimalMeasurementPaper3_Statement"]
+
+[[lean_lib]]
+name = "OptimalMeasurementPaper3"
+
+[[lean_lib]]
+name = "OptimalMeasurementPaper3_Statement"

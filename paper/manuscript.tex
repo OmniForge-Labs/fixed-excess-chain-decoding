@@ -1,0 +1,602 @@
+% Official SIAM manuscript using unmodified `siamart251216.cls` (Dec 2025).
+\documentclass[review,onefignum,onetabnum,onethmnum]{siamart251216}
+
+\input{shared_header}
+\externaldocument[][nocite]{supplement}
+
+\setlength{\textfloatsep}{6pt plus 2pt minus 2pt}
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+\setlength{\intextsep}{6pt plus 2pt minus 2pt}
+\raggedbottom
+\makeatletter
+\g@addto@macro\UrlBreaks{\do\_}
+\makeatother
+
+\newsavebox{\fittedtabbox}
+\newcommand{\inputfittedtable}[3][\scriptsize]{%
+  \begingroup
+  \let\origtabular\tabular
+  \let\origendtabular\endtabular
+  \renewenvironment{tabular}[1]{%
+    \begin{lrbox}{\fittedtabbox}%
+    #1\setlength{\tabcolsep}{#2}\renewcommand{\arraystretch}{1.04}%
+    \origtabular{##1}%
+  }{%
+    \origendtabular
+    \end{lrbox}%
+    \ifdim\wd\fittedtabbox>0.985\textwidth
+      \resizebox{0.985\textwidth}{!}{\usebox{\fittedtabbox}}%
+    \else
+      \usebox{\fittedtabbox}%
+    \fi
+  }%
+  \input{#3}%
+  \endgroup
+}
+
+\ifpdf
+\hypersetup{
+  pdftitle={Fixed-Excess Cubic-Time Algebraic Decoding, Unit-Path Properness, Noisy Experimental Design, and Core Lean 4 Formalization for Boundary-Probed Coupled Chains},
+  pdfauthor={Dustin Reed}
+}
+\fi
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Building on the Coupled-Chains Trilogy (ordered chronologically: Papers~1--3~\cite{Reed2026p1,Reed2026p2,Reed2026p3}), we address four algorithmic, geometric, experimental-design, and formal-verification problems for recovering an unknown $u \times L$ coupling block $H$ linking a $u$-channel boundary to a known symmetric path $T_L$ from leading boundary moments $R_0,\dots,R_K$ ($K \ge 5$). First, combining generic birationality for $u > r(r+1)/4$ at depth $K = 6$ ($L = u + 4 + r$) with a $G$-self-adjoint transfer-determinant reduction, we prove fixed-excess $O_r(u^3)$ field-operation rational inversion for every fixed excess $r \ge 1$ (modulo~\cite[Theorem~1]{Reed2026p3}). Left clearing by $\diag(I_u, D)$ eliminates the inverse variable $h = (\det D)^{-1}$, collapses the $P_{\mathrm{clr}}^+$ auxiliary monomial basis by $3.9\times$ ($r = 1$), $63.5\times$ ($r = 2$), and $2{,}798.4\times$ ($r = 3$), and yields full-rank blind dual-number Jacobians over $\F_{1{,}000{,}003}$ across $r = 1,\dots,4$. Second, for single-hub unit paths ($u = 1$, $L = 2K - 5$), reversed-tail Laurent/Wronskian elimination proves unconditional properness over $\C$, exact scheme length $2^{K-3}$ on every complex fiber, and an explicit positive Morse fold. Third, at depth $K = 6$, we close the exact exhaustion boundary ($r \le u + 2$ vs.\ $r \ge u + 3$) and prove (modulo~\cite[Theorem~1]{Reed2026p2}) that no $e$ smooth real observables achieve generic recovery on $\R_{>0}^{u \times L}$. Fourth, deterministic conditioning benchmarks quantify the $45.6\times$--$1{,}511.6\times$ 1D-projection gap loss, the $k = 1,\dots,6$ Pareto frontier, $9.3\times$--$33.5\times$ fold Cram\'er--Rao stabilization, $e = 1$ twin limits, and cyclic-network Krylov recovery, accompanied by a zero-Mathlib Core Lean~4 formalization of supporting finite algebraic and combinatorial identities (19 bridge theorems, zero \texttt{Classical.choice}).
+\end{abstract}
+
+\begin{keywords}
+inverse eigenvalue problems, boundary matrix moments, fixed-excess algebraic decoding, polynomial properness, optimal experimental design, Cram\'er--Rao lower bound, Lean~4 formalization
+\end{keywords}
+
+\begin{MSCcodes}
+15A29, 14Q15, 15A22, 65F18, 68V20, 93B30
+\end{MSCcodes}
+
+% =============================================================================
+\section{Introduction, Series Context, and Verification Architecture}
+\label{sec:intro}
+% =============================================================================
+
+Recovering unknown internal couplings of a structured symmetric network from finite-depth boundary matrix moments sits at the intersection of inverse spectral theory, computational algebraic geometry, optimal experimental design, and formal verification. Fix integers $u \ge 1$, observation depth $K \ge 5$, prefix length $p := K - 2$, and hidden chain length $L = p + m$ ($m > 0$). Given a known real symmetric tridiagonal matrix $T_L \in \R^{L \times L}$ with strictly positive off-diagonal entries (with unit path $(T_L)_{ij} = \delta_{|i-j|,1}$ unless stated otherwise) and an unknown coupling block $H \in \R^{u \times L}$ (naturally complexified to $\C^{u \times L}$ when analyzing complex algebraic fibers and generic birationality in Sections~\ref{sec:resultD}--\ref{sec:exhaustion}), define the $(2u + 1 + L)$-dimensional ambient symmetric operator
+\begin{equation}
+\label{eq:ambient_M}
+  M(H) = \begin{pmatrix} 0 & E \\ E^T & N(H) \end{pmatrix}, \qquad
+  E = \diag(I_u, e_1^T), \qquad
+  N(H) = \begin{pmatrix} 0 & H \\ H^T & T_L \end{pmatrix},
+\end{equation}
+where the $s = u + 1$ boundary ports attach with unit weight to the $u$ hubs and the first path site. Let $P = (I_s, 0)$ project onto the port block. The depth-$K$ boundary-moment map $F_K(H) := (R_0(H), \dots, R_K(H))$ observes the leading principal port blocks $R_j(H) = P M(H)^j P^T \in \Sym_{u+1}$.
+
+Writing $G(z) = (I_L - z T_L)^{-1}$, $D_z = (I_u - z^2 H G(z) H^T)^{-1}$, and $w(z) = H G(z) e_1$, block inversion of $(I - z M(H))^{-1}$ yields the formal power-series identity
+\begin{equation}
+\label{eq:block_inv}
+\begin{aligned}
+  &z^{-2}\!\left[I_{u+1} - \Bigl(\sum_{j \ge 0} R_j(H) z^j\Bigr)^{-1}\right]
+  = E (I - z N(H))^{-1} E^T \\
+  &\qquad= \begin{pmatrix} D_z & z D_z w(z) \\ z w(z)^T D_z & e_1^T G(z) e_1 + z^2 w(z)^T D_z w(z) \end{pmatrix}.
+\end{aligned}
+\end{equation}
+Truncating~\eqref{eq:block_inv} at order $K - 2$ recovers the symmetric blocks $S_j := H T_L^j H^T$ ($0 \le j < l := K - 3$) and vectors $H T_L^j e_1$ ($0 \le j < p$). Because $T_L$ is tridiagonal with positive off-diagonals, the Krylov matrix $[e_1, T_L e_1, \dots, T_L^{p-1} e_1]$ is invertible upper triangular on the first $p$ sites, so $F_K$ is polynomially isomorphic to the reduced map $H \mapsto (H_0, S_0, \dots, S_{l-1})$, where $H_0 = H_{:, 1:p}$ is the known prefix and $X = H_{:, p+1:L} \in \C^{u \times m}$ is the unknown tail. At order $K + 1$, the new hub block $(R_{K+1})_{\mathrm{hub}}$ differs from $S_l = H T_L^l H^T$ by a polynomial in $F_K$, the mixed vector $(R_{K+1})_{\mathrm{mix}}$ equals $c_p h_{p+1}$ ($c_p = \prod_{j=1}^p (T_L)_{j,j+1} > 0$) plus a polynomial in $F_K$, and the corner entry $(R_{K+1})_{u+1,u+1}$ is redundant with $F_K$.
+
+\subsection{Positioning Within the Coupled-Chains Series and Prior Literature}
+\label{sec:lit}
+
+Three preceding preprints established the structural identifiability theory of~\eqref{eq:ambient_M}:
+\begin{itemize}
+  \item \emph{Paper~1 (Balanced Chains, $r = 0$)~\cite{Reed2026p1}:} Established worst-case depth $L + 2$, exact exponential depth-$5$ ambiguity $\deg_{\C}(F_5) = 4^u$ with $2^{2u-1}$ strictly positive real roots resolved by a single scalar projection of $m_6$, and generic depth-$6$ birationality.
+  \item \emph{Paper~2 (Longer Chains, $L = u + 4 + r$, $r \ge 0$)~\cite{Reed2026p2}:} Established the sharp depth-$6$ generic Jacobian rank formula, all-depth even/odd Schur-complement obstructions in Core Lean~4, strictly positive rational circles at exact-square obstructions $(4q - 1, 4q^2)$, universal generic birationality for $r = 1$ and $r = 2$, Krawczyk-certified critical complex degree lower bounds $\ge 512$ at $(2,11)$ ($K = 7$) and $\ge 1{,}024$ at $(3,10)$ ($K = 6$), and exact/blind $O(u^3)$ decoding strictly for $r = 1$.
+  \item \emph{Paper~3 (Arbitrary-Depth Trichotomy and Sharp Measurement Bounds)~\cite{Reed2026p3}:} Established the universal arbitrary-depth ($K \ge 5$) weighted-tridiagonal birationality trichotomy governed by the signed excess $e(K, u, L)$, the general real-linear minimum measurement bound $k_{\min} = e_K + 1$ and critical single-scalar disambiguation criterion, Lanczos reduction to cyclic symmetric operators (with a signed cyclic positive-orthant counterexample), Tier~1 ($n = 0$) and Tier~2a ($n = 1$) observational block-Hankel linear decoders, and generic-weight single-hub B\'ezout degree $2^{K-3}$ with a codimension-$1$ resonant degree-$6$ stratum, leaving polynomial-time algebraic decoders for fixed excess $r \ge 2$ and broader Lean~4 formalizations of the finite algebraic and combinatorial cores as open problems.
+\end{itemize}
+
+The present manuscript (Paper~4) is complementary to Papers~1--3 and addresses four distinct questions without duplicating their proofs:
+\begin{enumerate}
+  \item \emph{Fixed-excess $O_r(u^3)$ decoding and $h$-free clearing (Section~\ref{sec:resultD}):} Combining Paper~3's depth-$6$ birationality threshold $u > r(r+1)/4$ with a bounded-size $G$-self-adjoint transfer-determinant reduction yields $O_r(u^3)$-operation rational inversion for \emph{every} fixed excess $r \ge 1$ (Theorem~\ref{thm:resultD}). Left denominator clearing by $\diag(I_u, D)$ eliminates the extra inverse variable $h = (\det D)^{-1}$ and shrinks the $P_{\mathrm{clr}}^+$ auxiliary monomial basis by $3.9\times$ ($r=1$), $63.5\times$ ($r=2$), and $2{,}798.4\times$ ($r=3$), with certified full-rank blind dual-number Jacobians over $\F_{1{,}000{,}003}$ across $r = 1,\dots,4$.
+  \item \emph{Unconditional unit-path properness over $\C$ and positive Morse folds (Section~\ref{sec:propC}):} Whereas Paper~3~\cite[Proposition~7]{Reed2026p3} established generic-weight single-hub degree $2^{K-3}$ via a $t_p = 0$ resultant deformation (leaving exceptional weight strata open and documenting a weight-resonance drop to degree $6$), reversed-tail Laurent/Wronskian elimination proves that the \emph{exact unit path} ($u = 1$, $L = 2K - 5$) is unconditionally proper over $\C$ at every $K \ge 5$, with exact scheme length $2^{K-3}$ on every complex fiber and an explicit positive Morse fold yielding precisely two strictly positive real preimages (Theorem~\ref{thm:propC}).
+  \item \emph{Depth-$6$ exhaustion ($r = u+2$ vs.\ $r \ge u+3$), smooth non-linear lower bounds, and noisy experimental-design conditioning (Sections~\ref{sec:exhaustion}--\ref{sec:bench}):} At depth $K = 6$, we close the exact mixed-entry boundary $r = u + 2$ ($e = D$) and full-$R_7$ exhaustion $r \ge u + 3$, and upgrade the topological lower bound to rule out any $e$ \emph{smooth non-linear} real scalar observables on $\R_{>0}^{u \times L}$ (Theorem~\ref{thm:depth6_exhaustion}). Connecting exact algebraic identifiability with noisy experimental design (contrasting structured operator moments against unstructured phase retrieval~\cite{BalanCasazzaEdidin2006,ConcaEdidinHeringVinzant2015}, Euclidean rigidity stresses~\cite{GortlerHealyThurston2010}, classical inverse Jacobi theory~\cite{Hochstadt1974,BoleyGolub1987,Gladwell2004}, and quantum Hamiltonian learning~\cite{BurgarthMaruyamaNori2009,ZhangSarovar2014,SoneCappellaro2017,Saxena2024}), Section~\ref{sec:bench} quantifies 1D-projection compression ($45.6\times$--$1{,}511.6\times$), the complete $k = 1,\dots,6$ readout Pareto frontier (revealing a nuanced tradeoff between canonical hub diagonals and local D-optimal Fisher greedy across worst-case pairwise margin $\Delta_{\min}$ versus high-noise average branch accuracy), $9.3\times$--$33.5\times$ fold Cram\'er--Rao stabilization, topological $e = 1$ twin transitions, and direct non-tridiagonal cyclic-network recovery.
+  \item \emph{Zero-Mathlib Core Lean~4 formalization of supporting identities (Section~\ref{sec:lean}):} Complementing the formal-verification suites across the Coupled-Chains series~\cite{Reed2026p1,Reed2026p2,Reed2026p3}, Theorems~\ref{thm:L1}--\ref{thm:L5} formalize five supporting finite algebraic and combinatorial cores---including the series-wide signed-excess, small-tail ($n' \le d$), and Hall/reverse-Hall bounds of~\cite{Reed2026p3} alongside the Paper~4 budget, Laurent/Wronskian, and transfer-matrix identities---in 1,377 lines of standalone zero-Mathlib Core Lean~4 (19 zero-tactic bridge theorems, \texttt{leanchecker -{}-fresh}, zero \texttt{Classical.choice}).
+\end{enumerate}
+
+\subsection{Explicit Four-Tier Epistemic Partition}
+\label{sec:tiers}
+
+Every claim in this manuscript and its companion Supplementary Materials (Sections~\ref{sm:lean}--\ref{sm:verify}) is partitioned across four separated verification tiers (Table~\ref{tab:tiers}):
+(i)~kernel-checked zero-Mathlib Core Lean~4~\cite{MouraUllrich2021} (\texttt{leanprover/lean4:v4.36.0}, zero \texttt{sorry}, zero \texttt{native\_decide}, \texttt{leanchecker -{}-fresh}, axioms in \texttt{propext}, \texttt{Quot.sound}, zero \texttt{Classical.}\allowbreak\texttt{choice});
+(ii)~conventional algebraic, geometric, and analytic proofs in Sections~\ref{sec:resultD}--\ref{sec:exhaustion}, complete modulo the explicitly cited (not-yet-refereed) companion theorems of~\cite{Reed2026p2,Reed2026p3} (where ``unconditional'' in Section~\ref{sec:propC} refers to removing generic-weight assumptions on the exact unit path, while results depending on~\cite{Reed2026p2,Reed2026p3} state that dependence explicitly);
+(iii)~exact $\Z/\Q/\F_{1{,}000{,}003}$ zero-float certificates independently replayed by a pure-stdlib zero-\texttt{assert} verifier (\nolinkurl{verify_p3_exact_certs.py}, byte-identical under \texttt{python3 -I}/\texttt{-IO}, $16/16$ tamper rejections); and
+(iv)~deterministic SHA-256-seeded \texttt{float64} conditioning and Cram\'er--Rao benchmarks (Section~\ref{sec:bench}).
+
+\begin{table}[t]
+\centering
+\caption{Four-tier epistemic partition of all theorems, formal proofs, exact certificates, and numerical benchmarks in this manuscript and Supplementary Materials.}
+\label{tab:tiers}
+{\scriptsize\setlength{\tabcolsep}{3.0pt}%
+\begin{tabular}{@{} >{\raggedright\arraybackslash}p{1.65cm} >{\raggedright\arraybackslash}p{4.35cm} >{\raggedright\arraybackslash}p{5.9cm}@{}}
+\toprule
+Tier & Scope in Manuscript & Independent Verification Mechanism \\
+\midrule
+(i) Core Lean~4 & Theorems~\ref{thm:L1}--\ref{thm:L5} (70 source theorems incl.\ 19 zero-tactic bridge theorems across signed excess, \cite[Lemma~4.1]{Reed2026p3} small-tail bound, Hall/reverse-Hall/cyclic bounds, Theorem~\ref{thm:depth6_exhaustion}/Lemma~\ref{lem:witness_budget} budgets, Laurent/Wronskian, Theorem~\ref{thm:resultD} $G$-s.a./$h$-free/box) & Zero-Mathlib \texttt{v4.36.0} (1,377 lines across \nolinkurl{OptimalMeasurementPaper3.lean} + \nolinkurl{_Statement.lean}), \texttt{leanchecker -{}-fresh}, axioms \texttt{[propext, Quot.sound]} (0 \texttt{Classical.choice}; \texttt{L4c}: 0 axioms), 0 warnings \\
+(ii) Conv.\ proofs & Lemmas~\ref{lem:chart_nonempty}--\ref{lem:smooth_lower} and Theorems~\ref{thm:resultD}, \ref{thm:propC}, \ref{thm:depth6_exhaustion} (transfer-det, $h$-free saturation, Laurent/Wronskian/B\'ezout, Morse fold, Sard $1$-manifold) & Complete proofs in Sections~\ref{sec:resultD}--\ref{sec:exhaustion}, modulo the cited companion results of~\cite{Reed2026p2,Reed2026p3} \\
+(iii) Exact $\Z/\Q/\F_p$ & Theorem~\ref{thm:resultD} 8/8 $\Q$ Krylov + blind $\Q$ $(1,3)$ + $h$-free $(P,P^+)$ degrees ($r=1..3$, Fig.~\ref{fig:fold_hfree}(b)) + 6/6 blind dual-number Jacobians ($r=1..4$), Theorem~\ref{thm:propC} $2^m$ GB/Sturm, 43/43 depth-6 + 36/36 odd witnesses, $(1,8)$ $\Z_{>0}$ twins, $(2,6)$ sqf deg-16, cyclic $\Q$ Krylov, 358 Trichotomy cross-checks & Pure-stdlib zero-float zero-\texttt{assert} verifier (\nolinkurl{verify_p3_exact_certs.py}), \texttt{-I == -IO}, 16/16 live tamper rejections on \nolinkurl{data/p3_exact_certs.json} \\
+(iv) \texttt{float64} sim. & Balanced $K{=}5$ $4^u$-root noise-gap + $u{=}3$ $k{=}1..6$ Pareto frontier, Theorem~\ref{thm:propC} fold CRLB ($K{=}5..8$), $e{=}1$ $(1,8)$ and $(7,16)$ rank-111 circle, $6$-node cyclic network & Independent SHA-256 RNG streams (\nolinkurl{propA_noise_separation_bench.py}), Tables~\ref{tab:propA_noise_bench}--\ref{tab:fold_circle_crlb}, Figures~\ref{fig:propA_tradeoff}, \ref{fig:fold_hfree}(a), and~\ref{fig:cyclic_circle} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+% =============================================================================
+\section{Fixed-Excess \texorpdfstring{$O_r(u^3)$}{Or(u3)} Algebraic Decoding and \texorpdfstring{$h$}{h}-Free Clearing}
+\label{sec:resultD}
+% =============================================================================
+
+Fix observation depth $K = 6$, excess $r \ge 1$, chain length $L = u + 4 + r$ ($p = 4$, $m = u + r$), and the unit path $T_L$ in characteristic zero. Let $a, b \in \C^u$ denote prefix columns $3$ and $4$ of $H$, and write $x := X e_1 \in \C^u$ and $Y := X T_m + b e_1^T \in \C^{u \times m}$. Subtracting prefix-only contributions from $S_0, S_1, S_2$ produces the observable reduced Gram blocks~\cite[Section~2]{Reed2026p2}
+\begin{equation}
+\label{eq:ABC_reduced}
+  A = X X^T, \qquad
+  B = Y X^T + x b^T, \qquad
+  C = (a + x)(a + x)^T + Y Y^T.
+\end{equation}
+On the generic chart where $A$ is invertible, put $Q := A^{-1}$, $\lambda := 1 + b^T Q b$, $c := a - B Q b$, and form the observable Schur complement
+\begin{equation}
+\label{eq:schur_J}
+  J := \lambda(C - a a^T - B Q B) + c c^T.
+\end{equation}
+By the depth-$6$ rectangular Schur-complement factorization~\cite[Section~2 and Theorem~L1]{Reed2026p2}, with $v := \lambda x + c$,
+\begin{equation}
+\label{eq:J_decomp}
+  J = v v^T + \lambda\, Y \Pi_{\ker X} Y^T,
+\end{equation}
+where $\Pi_{\ker X} = I_m - X^T Q X$ is the symmetric bilinear idempotent projector onto $\ker X$ (dimension $r$, well-defined whenever $\det A \neq 0$, since $\ker X \cap \im X^T = \{0\}$ forces $N_0^T N_0$ to be nonsingular for any basis $N_0$ of $\ker X$). Hence $\rank(J) \le r + 1$.
+
+Now assume $u \ge r + 1$, let $I = \{1,\dots,r\}$ and $I_+ = \{1,\dots,r+1\}$, and restrict to the generic open chart $\mathcal{U}_{r,u}$ on which $A$, $\lambda$, $J_0 := J_{I_+, I_+}$, and the $r \times r$ top-left block $D$ defined below are invertible. Set $U := J_{:, I_+} J_0^{-1} \in \C^{u \times (r+1)}$, which depends solely on the observed data $(a, b, A, B, C)$. Introduce exactly
+\begin{equation}
+\label{eq:nvar_r}
+  N_{\mathrm{var}}(r) := (r + 1) + r + \binom{r + 1}{2} = \frac{r(r + 5)}{2} + 1
+\end{equation}
+auxiliary scalar unknowns $\theta = (\alpha, k, S) \in \C^{r+1} \times \C^r \times \Sym_r$, and define
+\begin{equation}
+\label{eq:aux_defs}
+\begin{aligned}
+  v(\alpha) &= U \alpha, \qquad
+  x(\alpha) = \lambda^{-1}(v - c), \qquad
+  R(\alpha) = \lambda^{-1}(J - v v^T), \\
+  D(\alpha) &= R_{I, I}, \qquad
+  W_D(\alpha) = R_{:, I}, \qquad
+  E_D(\alpha, k) = W_D - b (k^T D), \\
+  K_0(\alpha) &= (B - x b^T - b x^T) Q, \qquad
+  e(\alpha, k) = \begin{pmatrix} x \\ k \end{pmatrix}, \qquad
+  G(\alpha) = \diag(Q, D).
+\end{aligned}
+\end{equation}
+Whenever $\det D \neq 0$, put $W := W_D D^{-1}$, $E := E_D D^{-1} = W - b k^T$, and assemble the $m \times m$ transfer matrix
+\begin{equation}
+\label{eq:M_transfer}
+  M(\theta) := \begin{pmatrix} K_0 & E D \\ E^T Q & S D \end{pmatrix}
+             = \begin{pmatrix} K_0 & E_D \\ D^{-1} E_D^T Q & S D \end{pmatrix}.
+\end{equation}
+Let $p_j(z) := \det(z I_j - T_j)$ ($p_0 = 1$, $p_1 = z$, $p_j = z p_{j-1} - p_{j-2}$) denote the monic Chebyshev characteristic polynomials of the unit path $T_j$.
+
+\begin{lemma}[Nonemptiness of the Generic Chart $\mathcal{U}_{r,u}$]
+\label{lem:chart_nonempty}
+For every $r \ge 1$ and $u \ge r + 1$, the chart $\mathcal{U}_{r,u}$ on which $A, \lambda, J_0$, and the basis-independent $r \times r$ block $D = R_{I,I}$ (with $R := \lambda^{-1}(J - v v^T)$, a rational function of the input on $\{\det A \neq 0, \lambda \neq 0\}$) are invertible is a nonempty Zariski-open subset of $\C^{u \times L}$. On $\mathcal{U}_{r,u}$, for any basis $N_0 \in \C^{m \times r}$ of $\ker X$, the normalization block $(Y N_0)_I$ is automatically invertible since $R_{I,I} = (Y N_0)_I (N_0^T N_0)^{-1} (Y N_0)_I^T$.
+\end{lemma}
+
+\begin{proof}
+Construct an explicit witness $(X, b, a)$ with $b = 0$ (so $Q = A^{-1}$, $\lambda = 1$, $c = a$, $Y = X T_m$) and rows of $X \in \C^{u \times (u+r)}$ equal to the standard basis vectors $e_1^T, e_3^T, \dots, e_{2r-1}^T$ (first $r$ rows) followed by $e_{2r+1}^T, e_{2r+2}^T, \dots, e_{u+r}^T$ (remaining $u - r$ rows). Because all $u$ chosen columns are distinct, $A = X X^T = I_u$ is invertible. A basis $N_0 \in \C^{m \times r}$ for $\ker X$ is given by the $r$ skipped even coordinate columns $e_2, e_4, \dots, e_{2r}$, which satisfy $N_0^T N_0 = I_r$. Evaluating $Y N_0 = X T_m N_0$ on the first $r$ rows ($e_{2i-1}^T T_m e_{2j} = \delta_{j,i} + \delta_{j,i-1}$ for $1 \le i, j \le r$) gives a lower-triangular $r \times r$ matrix with $1$'s on the diagonal, hence invertible. Therefore the normalized kernel basis $N = N_0 (Y N_0)_I^{-1}$ exists, $D = (N^T N)^{-1} = (Y N_0)_I (Y N_0)_I^T$ is invertible, and $R = Y \Pi_{\ker X} Y^T = (Y N) D (Y N)^T$ has $R_{I,I} = D$ invertible of rank $r$. Moreover, row $1$ of $X$ is $e_1^T$ and no other row has a nonzero first entry, so $x = X e_1 = e_1 \in \C^u$; choosing $a = e_{r+1} - e_1$ yields $v = x + c = e_{r+1}$. Since row $r + 1$ of $X$ is $e_{2r+1}^T$ and $e_{2r+1}^T T_m e_{2j} = \delta_{j,r}$, row $r + 1$ of $Y N_0$ is $e_r^T$, while $v = e_{r+1}$ adds $e_{r+1} e_{r+1}^T$ to $R$. Checking $J_0 = (v v^T + R)_{I_+, I_+}$: its top-left $r \times r$ block is $D \succ 0$ and its Schur complement in entry $(r+1, r+1)$ is $1 + (R_{r+1, r+1} - R_{r+1, I} D^{-1} R_{I, r+1}) = 1$ (since $\rank R = r$ makes the $R$-Schur complement vanish). Hence $\det J_0 = \det D \neq 0$, proving $\mathcal{U}_{r,u} \neq \emptyset$.
+\end{proof}
+
+\begin{lemma}[Forward $G$-Self-Adjoint Transfer Representation]
+\label{lem:forward_transfer}
+Every input $H \in \mathcal{U}_{r,u}$ admits a normalized auxiliary point $\theta_* = (\alpha_*, k_*, S_*)$ satisfying $\alpha_*^T J_0^{-1} \alpha_* = 1$, $\det D(\alpha_*) \neq 0$, $G M = M^T G$, and the exact rational resolvent identity
+\begin{equation}
+\label{eq:resolvent_id}
+  e^T G (z I_m - M)^{-1} e = \frac{p_{m-1}(z)}{p_m(z)}.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Let $N_0 \in \C^{m \times r}$ span $\ker X$; on $\mathcal{U}_{r,u}$, $(Y N_0)_I$ is invertible, so $N := N_0 (Y N_0)_I^{-1}$ satisfies $X N = 0$ and $(Y N)_I = I_r$. Since $v = \lambda x + c \in \im J$ (by~\eqref{eq:J_decomp} and $\rank J = r + 1$ with $J_0$ invertible), writing $\alpha_* := v_{I_+}$ gives $v = U \alpha_*$ and, because $R = \lambda^{-1}(J - v v^T)$ has rank $r = \rank J - 1$, $\alpha_*^T J_0^{-1} \alpha_* = 1$. Since $\Pi_{\ker X} = N (N^T N)^{-1} N^T$,~\eqref{eq:J_decomp} gives $R = (Y N)(N^T N)^{-1}(Y N)^T$, whose $I \times I$ block is $D = (N^T N)^{-1}$ (as $(Y N)_I = I_r$), so $W = R_{:,I} D^{-1} = Y N$. Setting $k_* := N^T e_1$ and $S_* := N^T T_m N \in \Sym_r$, stack $Z := \bigl(\begin{smallmatrix} X \\ N^T \end{smallmatrix}\bigr) \in \C^{m \times m}$. Then $Z Z^T = \diag(X X^T, N^T N) = \diag(A, D^{-1}) = G^{-1}$, so $Z^{-1} = Z^T G$. Computing $Z T_m Z^T G$:
+\begin{itemize}
+  \item top-left: $X T_m X^T Q = (Y - b e_1^T) X^T Q = (B - x b^T - b x^T) Q = K_0$;
+  \item top-right: $X T_m N D = (Y - b e_1^T) N D = (W - b k_*^T) D = E D$;
+  \item bottom-left: $N^T T_m X^T Q = (X T_m N)^T Q = E^T Q$;
+  \item bottom-right: $N^T T_m N D = S_* D$.
+\end{itemize}
+Hence $Z T_m Z^{-1} = M$, i.e.\ $Z T_m = M Z$, and $Z e_1 = \bigl(\begin{smallmatrix} X e_1 \\ N^T e_1 \end{smallmatrix}\bigr) = e$. Symmetry of $Q, B, D, S_*$ implies $G M = M^T G$ (independently kernel-checked over any commutative ring in Theorem~\ref{thm:L5}(a)--(b)). Finally, substituting $Z T_m = M Z$, $Z^{-1} = Z^T G$, and $Z e_1 = e$ yields
+\[
+  e^T G (z I_m - M)^{-1} e
+  = e_1^T Z^T G (z I_m - Z T_m Z^{-1})^{-1} Z e_1
+  = e_1^T (z I_m - T_m)^{-1} e_1
+  = \frac{p_{m-1}(z)}{p_m(z)},
+\]
+where the final equality is Cramer's rule for the $(1, 1)$ cofactor of $z I_m - T_m$.
+\end{proof}
+
+\begin{lemma}[Converse Krylov Sufficiency and Uniqueness]
+\label{lem:converse_krylov}
+Suppose $(a, b, A, B, C)$ arises from an input in $\mathcal{U}_{r,u}$, and let $\theta = (\alpha, k, S) \in \C^{N_{\mathrm{var}}(r)}$ satisfy $\alpha^T J_0^{-1} \alpha = 1$, $\det D(\alpha) \neq 0$, and the rational resolvent identity~\eqref{eq:resolvent_id}. Define the Krylov matrix $Z := [z_1, \dots, z_m] \in \C^{m \times m}$ via $z_j := p_{j-1}(M) e$ ($1 \le j \le m$), and partition $Z = \bigl(\begin{smallmatrix} X \\ N^T \end{smallmatrix}\bigr)$ ($X \in \C^{u \times m}$, $N \in \C^{m \times r}$). Then $Z^T G Z = I_m$, $M Z = Z T_m$, $(X, b, a)$ reproduces the observed blocks $(A, B, C)$ identically, and $N$ satisfies $(Y N)_I = I_r$. In particular, whenever the $F_6$-fiber on $\mathcal{U}_{r,u}$ is a singleton, $\theta$ is unique.
+\end{lemma}
+
+\begin{proof}
+Expanding both sides of~\eqref{eq:resolvent_id} in powers of $z^{-1}$ at infinity equates all scalar moments $e^T G M^t e = e_1^T T_m^t e_1$ for every $t \ge 0$. Because $M$ is $G$-self-adjoint ($G M = M^T G$, Theorem~\ref{thm:L5}(a)--(b)), any two polynomials $q_1, q_2 \in \C[z]$ satisfy $(q_1(M) e)^T G (q_2(M) e) = e^T G (q_1 q_2)(M) e = e_1^T (q_1 q_2)(T_m) e_1 = (q_1(T_m) e_1)^T (q_2(T_m) e_1)$. For the unit path $T_m$, the vectors $p_{j-1}(T_m) e_1$ ($1 \le j \le m$) equal the standard coordinate basis $e_1, \dots, e_m$, while $p_m(T_m) e_1 = 0$ by Cayley--Hamilton. Hence $Z^T G Z = I_m$ (so $Z$ is invertible and $Z Z^T = G^{-1} = \diag(A, D^{-1})$), and the next Krylov vector $z_{m+1} := p_m(M) e$ satisfies $Z^T G z_{m+1} = 0$, forcing $z_{m+1} = 0$ since $Z^T G$ is invertible. By the three-term Chebyshev recurrence $z p_{j-1}(z) = p_{j-2}(z) + p_j(z)$ (with $p_{-1} = 0$ and $p_m(M) e = 0$), we obtain $M Z = Z T_m$.
+
+Reading off blocks of $Z Z^T = G^{-1}$ and $Z T_m Z^T = M G^{-1} = \bigl(\begin{smallmatrix} K_0 A & E \\ E^T & S \end{smallmatrix}\bigr)$ gives $X X^T = A$, $X N = 0$, $N^T N = D^{-1}$, $X T_m X^T = K_0 A = B - x b^T - b x^T$, $X T_m N = E$, and $N^T T_m N = S$. Moreover, $z_1 = p_0(M) e = e$ gives $X e_1 = x$ and $N^T e_1 = k$. Defining $Y := X T_m + b e_1^T$, we immediately obtain $Y X^T + x b^T = X T_m X^T + b x^T + x b^T = B$ and $Y N = X T_m N + b k^T = E + b k^T = W$, whose $I$-rows satisfy $(Y N)_I = W_I = I_r$. Since $\rank J = r + 1$ with $J_0 = J_{I_+,I_+}$ invertible gives $J = U J_0 U^T$ and $v = U \alpha$, we have $\lambda R(\alpha) = J - v v^T = U(J_0 - \alpha\alpha^T) U^T$. Because $\alpha^T J_0^{-1}\alpha = 1$, $\rank(J_0 - \alpha\alpha^T) = r$, while $\det D(\alpha) \neq 0$ forces $\rank R(\alpha) \ge r$; hence $\rank R(\alpha) = r$, the Schur complement of $D = R_{I,I}$ vanishes, and $R = R_{:,I} D^{-1} R_{I,:} = W D W^T$. Thus $Y \Pi_{\ker X} Y^T = (Y N)(N^T N)^{-1}(Y N)^T = W D W^T = R$, hence $\lambda(C(X) - a a^T - B Q B) + c c^T = v v^T + \lambda R = J$, matching $C(X) = C$. Thus $X$ lies in the $F_6$-fiber of the data; when that fiber is unique, $X$ determines $N$ uniquely via $(Y N)_I = I_r$, hence $\theta = (\alpha, k, S)$ is unique.
+\end{proof}
+
+\begin{lemma}[$h$-Free Denominator Clearing, $u$-Independent Auxiliary Degree, and Saturation]
+\label{lem:hfree_bound}
+Set $C_D(\alpha) := \diag(I_u, D(\alpha))$. Multiplying on the left by $C_D$ yields the purely polynomial matrices in $(z, \alpha, k, S)$ (with zero $h = (\det D)^{-1}$ variable):
+\begin{equation}
+\label{eq:hfree_blocks}
+\begin{aligned}
+  C_D (z I_m - M)
+  &= \begin{pmatrix} z I_u - K_0 & -E_D \\ -E_D^T Q & z D - D S D \end{pmatrix}, \\
+  C_D (z I_m - M + e e^T G)
+  &= C_D (z I_m - M) + \begin{pmatrix} x \\ D k \end{pmatrix} \begin{pmatrix} Q x \\ D k \end{pmatrix}^T.
+\end{aligned}
+\end{equation}
+Define the cleared transfer determinant polynomials
+\begin{equation}
+\label{eq:hfree_det}
+\begin{aligned}
+  P_{\mathrm{clr}}(z; \theta) &:= \det\!\big(C_D(z I_m - M)\big), \\
+  P_{\mathrm{clr}}^+(z; \theta) &:= \det\!\big(C_D(z I_m - M + e e^T G)\big).
+\end{aligned}
+\end{equation}
+Then:
+\begin{enumerate}
+  \item On $\{\det D(\alpha) \neq 0\}$, the rational resolvent identity~\eqref{eq:resolvent_id} is equivalent to the polynomial identity pair
+  \begin{equation}
+  \label{eq:hfree_poly_eqs}
+  \begin{aligned}
+    P_{\mathrm{clr}}(z; \theta) &= \det D(\alpha)\, p_m(z), \\
+    P_{\mathrm{clr}}^+(z; \theta) - P_{\mathrm{clr}}(z; \theta) &= \det D(\alpha)\, p_{m-1}(z),
+  \end{aligned}
+  \end{equation}
+  and saturating the ideal generated by $\alpha^T J_0^{-1} \alpha - 1$ and the $z$-coefficients of~\eqref{eq:hfree_poly_eqs} by $\mathrm{sat} \cdot \det D(\alpha) - 1 = 0$ removes all spurious components on $\{\det D = 0\}$.
+  \item Both $P_{\mathrm{clr}}(z; \theta)$ and $P_{\mathrm{clr}}^+(z; \theta)$ have total auxiliary degree in $\theta = (\alpha, k, S)$ bounded uniformly by $d_{\mathrm{bd}}(r) := 6(2r + 3)$ independent of $u$ (hence $d_{\max}(r) := \sup_{u \ge r+1} \max(\deg_\theta P_{\mathrm{clr}}, \deg_\theta P_{\mathrm{clr}}^+) \le d_{\mathrm{bd}}(r)$ is finite and $u$-independent).
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For~\eqref{eq:hfree_blocks}, the only block of $M$ containing $D^{-1}$ is its bottom-left block $E^T Q$; multiplying on the left by $D$ yields $D E^T Q = (E D)^T Q = E_D^T Q$ by symmetry of $D$ (kernel-checked in Theorem~\ref{thm:L5}(c)), while the bottom-right block becomes $D(z I_r - S D) = z D - D S D$, and $C_D e e^T G = \binom{x}{Dk} \binom{Q x}{Dk}^T$. Hence every entry of both matrices in~\eqref{eq:hfree_blocks} is a polynomial in $(z, \alpha, k, S)$ with zero $D^{-1}$ or $h$ variable. By the matrix determinant lemma, whenever $\det(z I_m - M) \neq 0$,
+\[\begin{aligned}
+  P_{\mathrm{clr}}^+(z) - P_{\mathrm{clr}}(z)
+  &= \det(C_D) \det(z I_m - M) \cdot e^T G (z I_m - M)^{-1} e \\
+  &= P_{\mathrm{clr}}(z) \cdot e^T G (z I_m - M)^{-1} e,
+\end{aligned}\]
+and because $\det(z I_m - M)$ is monic of degree $m$ while $p_m(z)$ and $p_{m-1}(z)$ are coprime (the eigenvalues of $T_m$ and $T_{m-1}$ strictly interlace),~\eqref{eq:resolvent_id} holds iff $\det(z I_m - M) = p_m(z)$ and $\det(z I_m - M) e^T G (z I_m - M)^{-1} e = p_{m-1}(z)$; multiplying both identities by $\det D \neq 0$ yields~\eqref{eq:hfree_poly_eqs}. Adding the Rabinowitsch saturation equation $\mathrm{sat} \cdot \det D(\alpha) - 1 = 0$ restricts the zero set precisely to $\{\det D \neq 0\}$.
+
+For the $u$-independent auxiliary degree bound, inspect the column differences of both matrices in~\eqref{eq:hfree_blocks} from the $\theta$-independent baseline matrix $\mathcal{B}_0(z) := \diag(z I_u - B Q, 0_r)$:
+\begin{itemize}
+  \item In the first $u$ columns, the perturbation has top $u$ rows equal to $(x b^T + b x^T) Q + x (Q x)^T$ (whose columns lie in $\operatorname{span}\{b, c, U\} \subset \C^u$, dimension $\le r + 3$) and bottom $r$ rows lying in $\C^r$ (dimension $r$).
+  \item In the last $r$ columns, the top $u$ rows equal $-E_D + x(Dk)^T = -R_{:,I} + b(k^T D) + x(Dk)^T$, which likewise lie in $\operatorname{span}\{b, c, U\}$ (since $J_{:,I} = U (J_0)_{:,I}$ and $v = U\alpha$ place every column of $R_{:,I} = \lambda^{-1}(J_{:,I} - v v_I^T)$ in $\operatorname{col}(U)$), while the bottom $r$ rows lie in $\C^r$.
+\end{itemize}
+Thus all $m = u + r$ columns of the $\theta$-dependent perturbation $\Delta(\theta)$ of $\mathcal{B}_0(z)$ have image contained in the single fixed subspace $\operatorname{span}\{b, c, U\} \oplus \C^r$ of dimension at most $(r + 3) + r = 2r + 3$ (independent of $u$). Expanding $\det(\mathcal{B}_0(z) + \Delta(\theta))$ by column multilinearity (or equivalently the Weinstein--Aronszajn identity on an $(r+3)+r$ subspace), every term choosing more than $2r + 3$ perturbation columns vanishes identically. Since each entry of $\Delta(\theta)$ has auxiliary degree bounded solely by a constant in $r$ ($\deg_\theta K_0 \le 1$, $\deg_\theta E_D \le 3$, $\deg_\theta(D S D) \le 5$, $\deg_\theta(Dk \cdot (Dk)^T) \le 6$), the total auxiliary degrees of $P_{\mathrm{clr}}$ and $P_{\mathrm{clr}}^+$ are bounded uniformly by $d_{\mathrm{bd}}(r) = 6(2r + 3)$, completely independent of $u$.
+\end{proof}
+
+\begin{theorem}[Fixed-Excess $O_r(u^3)$ Rational Inversion, modulo~{\cite[Theorem~1]{Reed2026p3}}]
+\label{thm:resultD}
+Fix any excess $r \ge 1$ and $u > r(r+1)/4$ at depth $K = 6$ on unit paths in characteristic zero. Modulo~\cite[Theorem~1]{Reed2026p3}, generic coupling matrices $H \in \C^{u \times (u+4+r)}$ are rationally recoverable from $(R_0,\dots,R_6)$ in $O_r(u^3)$ field operations---via Algorithm~\ref{alg:hfree_decoder} whenever $u \ge r + 1$, and via direct $O_r(1)$ elimination of~\eqref{eq:ABC_reduced} for the two small cases $(r, u) \in \{(1, 1), (2, 2)\}$.
+\end{theorem}
+
+\begin{proof}
+We import the depth-$6$ birationality theorem of~\cite[Theorem~1]{Reed2026p3}: for any unit-path chain at depth $K = 6$ ($L = u + 4 + r$) with strictly negative signed excess $e(6, u, L) < 0$, $F_6$ is generically birational onto its image over $\C$ and $\Q$, so generic $F_6$-fibers are singletons. When $u > r(r+1)/4$, we have $2 e(6, u, L) = r(r+1) - 4u < 0$ both for $r + 1 \le u$ (Theorem~\ref{thm:L1}(c)) and at the two boundary cases $(r, u) \in \{(1, 1), (2, 2)\}$ where $r = u$ (since $\binom{(r+1-u)_+}{2} = \binom{1}{2} = 0$, whereas $r > u$ implies $u \le r(r+1)/4$ for every $r \ge 1$). If $u \le r$ (solely $(r, u) \in \{(1, 1), (2, 2)\}$), the total number of unknowns $u m \le 8$ depends only on $r$, so the original reduced system~\eqref{eq:ABC_reduced} is solved directly in $O_r(1)$ field operations. Assume therefore $u \ge r + 1$. Intersecting the nonempty Zariski-open chart $\mathcal{U}_{r,u}$ (Lemma~\ref{lem:chart_nonempty}) with the generic birationality locus of~\cite[Theorem~1]{Reed2026p3}, generic inputs lie in $\mathcal{U}_{r,u}$ and have a singleton $F_6$-fiber.
+
+By Lemmas~\ref{lem:forward_transfer}--\ref{lem:hfree_bound}, the unique true coupling corresponds bijectively to the unique solution $\theta_* \in \C^{N_{\mathrm{var}}(r)}$ of the saturated $h$-free system~\eqref{eq:hfree_poly_eqs} + $\{\alpha^T J_0^{-1} \alpha = 1, \mathrm{sat}\cdot \det D = 1\}$, where $N_{\mathrm{var}}(r) = r(r+5)/2 + 1$ and the total auxiliary degrees of $P_{\mathrm{clr}}$ and $P_{\mathrm{clr}}^+$ are bounded uniformly by the proved $u$-independent bound $d_{\mathrm{bd}}(r) = 6(2r + 3)$ (on all tested $(r, u)$ pairs in Table~\ref{tab:resultD_hfree}, the observed exact total auxiliary degrees of $P_{\mathrm{clr}}^+$ are $7, 8, 9$ for $r = 1, 2, 3$). Let $M_r := \binom{N_{\mathrm{var}}(r) + d_{\mathrm{bd}}(r)}{d_{\mathrm{bd}}(r)} = O_r(1)$ be the monomial basis size for degree $\le d_{\mathrm{bd}}(r)$ (in computation, any sharper certified degree such as the observed values $7, 8, 9$ for $r = 1, 2, 3$ yields a smaller basis). For any fixed generic grid $\{\theta^{(q)}\}_{q=1}^{M_r} \subset \C^{N_{\mathrm{var}}(r)}$, each condition $\det D(\theta^{(q)}) \neq 0$ holds on a nonempty Zariski-open subset of data space (as verified at the Lemma~\ref{lem:chart_nonempty} witness), so for generic data all $M_r$ grid points satisfy $\det D(\theta^{(q)}) \neq 0$ simultaneously. Evaluating~\eqref{eq:hfree_det} at $\{\theta^{(q)}\}_{q=1}^{M_r}$ forms the $m \times m$ matrices $M(\theta^{(q)})$ and $M(\theta^{(q)}) - e(\theta^{(q)}) e(\theta^{(q)})^T G(\theta^{(q)})$, reduces each to upper Hessenberg form in $O(m^3)$ operations to extract its monic characteristic polynomial in $O(m^3)$ operations, and multiplies by $\det D(\theta^{(q)})$ (total $O_r(m^3) = O_r(u^3)$). Solving the fixed $M_r \times M_r$ Vandermonde interpolation system extracts all $2 m = O_r(u)$ polynomial coefficient equations in $\theta$ over the fixed $M_r$-monomial basis in $O_r(u)$ operations. Row-reducing the $O_r(u) \times M_r$ Macaulay coefficient matrix extracts at most $M_r = O_r(1)$ independent equations in $O_r(u)$ operations. By Dub\'e's uniform coefficient-independent Gr\"obner degree bound~\cite{Dube1990} (depending solely on the $N_{\mathrm{var}}(r) + 1$ variables and input degree $\le d_{\mathrm{bd}}(r)$, independent of $u$; cf.~\cite{CoxLittleOShea2015}), computing the saturated Gr\"obner basis and multiplication matrices $M_{\theta_i}$ costs $O_r(1)$ field operations; because the zero-dimensional quotient $\mathcal{Q}$ is supported at a single geometric point $\theta_*$, each coordinate $(\theta_*)_i$ is recovered rationally in characteristic zero as $\Tr(M_{\theta_i}) / \dim \mathcal{Q}$ even if the scheme carries nilpotent multiplicity. Finally, recovering $M(\theta_*)$ and running the $m$-step Chebyshev Krylov recurrence $z_j = p_{j-1}(M) e$ ($z_1 = e$, $z_2 = M e$, $z_{j+1} = M z_j - z_{j-1}$) costs $m$ matrix-vector products of size $m \times m$, i.e.\ $O(m^3) = O_r(u^3)$ operations, reconstructing $X = Z_{1:u, :}$ exactly.
+\end{proof}
+
+\begin{algorithm}[t]
+\caption{Fixed-Excess $O_r(u^3)$ $h$-Free Transfer-Determinant Decoder (modulo~{\cite[Theorem~1]{Reed2026p3}})}
+\label{alg:hfree_decoder}
+\begin{algorithmic}[1]
+\STATE \textbf{Input:} Observed depth-$6$ moments $(R_0,\dots,R_6)$ for $L = u + 4 + r$ ($u > r(r+1)/4$, $u \ge r+1$).
+\STATE Extract prefix $(h_1, h_2, a, b)$ and reduced blocks $(A, B, C)$ via~\eqref{eq:block_inv}; compute $Q = A^{-1}$, $\lambda = 1 + b^T Q b$, $c = a - B Q b$, $J$ via~\eqref{eq:schur_J}, $J_0 = J_{I_+, I_+}$, and $U = J_{:, I_+} J_0^{-1}$ [$O(u^3)$].
+\STATE On a fixed $O_r(1)$-point generic grid $\{\theta^{(q)}\}_{q=1}^{M_r} \subset \C^{N_{\mathrm{var}}(r)}$ with $\det D(\theta^{(q)}) \neq 0$, form $M(\theta^{(q)})$ and $M(\theta^{(q)}) - e e^T G$, compute their characteristic polynomials via upper-Hessenberg reduction, and scale by $\det D(\theta^{(q)})$ to obtain $P_{\mathrm{clr}}(z; \theta^{(q)})$ and $P_{\mathrm{clr}}^+(z; \theta^{(q)})$ [$O_r(u^3)$].
+\STATE Interpolate the $2m$ polynomial equations~\eqref{eq:hfree_poly_eqs} on the $M_r$-monomial basis and row-reduce to $\le M_r$ independent equations [$O_r(u)$].
+\STATE Compute the saturated Gr\"obner basis of $\langle \alpha^T J_0^{-1}\alpha - 1,\ \text{eqs.~\eqref{eq:hfree_poly_eqs}},\ \mathrm{sat}\cdot\det D - 1\rangle$ and extract $\theta_* = (\alpha_*, k_*, S_*)$ via multiplication-matrix traces $\Tr(M_{\theta_i})/\dim\mathcal{Q}$ [$O_r(1)$].
+\STATE Form $M(\theta_*)$ and $e(\theta_*)$ via~\eqref{eq:M_transfer}, run Chebyshev Krylov $z_1 = e$, $z_2 = M e$, $z_{j+1} = M z_j - z_{j-1}$ ($j = 2,\dots,m-1$), and return $X = [z_1,\dots,z_m]_{1:u,:}$ [$O(u^3)$].
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Exact Computational Verification and Honest Engineering Scope}
+Table~\ref{tab:resultD_hfree} and Figure~\ref{fig:fold_hfree}(b) report four exact verifications (with full witness data in Supplement Section~\ref{sm:witnesses}):
+(1)~exact $\Q$ forward/converse Krylov reconstruction on $8/8$ instances across $r = 1, 2, 3, 4$;
+(2)~$100\%$ blind exact $\Q$ saturated Gr\"obner recovery of $X$ from $(a, b, A, B, C)$ alone at $(r, u) = (1, 3)$;
+(3)~observed exact auxiliary total degrees of $(P_{\mathrm{clr}}, P_{\mathrm{clr}}^+)$---constant at $(6, 7)$, $(7, 8)$, and $(8, 9)$ across the tested values $u \in \{3, 5, 7\}$ ($r = 1, 2$) and $u \in \{4, 6\}$ ($r = 3$), well below the proved uniform bound $d_{\mathrm{bd}}(r) = 6(2r + 3)$---documenting massive $h$-free monomial collapses of $3.9\times$ ($r = 1$: $1{,}287 \to 330$), $63.5\times$ ($r = 2$: $817{,}190 \to 12{,}870$), and $2{,}798.4\times$ ($r = 3$: $1{,}391{,}975{,}640 \to 497{,}420$); and
+(4)~exact dual-number $\F_{1{,}000{,}003}$ Jacobian certification of the blind $h$-free transfer-determinant system across $6/6$ instances spanning $r = 1, 2, 3, 4$ ($4/4$ at $(1,3)$, $8/8$ at $(2,3)$ and $(2,4)$, $13/13$ at $(3,4)$ and $(3,6)$, and $19/19$ at $(4,6)$---zero primal residual and nonzero pivot minor), confirming that the blind $h$-free system cuts out $\theta_*$ as an isolated, reduced smooth point. We state honestly that Theorem~\ref{thm:resultD} is an algebraic complexity theorem: while $h$-free clearing makes $r = 2$ ($12{,}870$ monomials) dramatically smaller than the $h$-variable formulation ($817{,}190$), fast noisy \texttt{float64} decoding for $r \ge 2$ remains an open numerical challenge.
+
+\inputfittedtable[\scriptsize]{2.2pt}{tables/table1_resultD_hfree.tex}
+
+% =============================================================================
+\section{Unconditional Unit-Path Properness over \texorpdfstring{$\C$}{C} and Positive Morse Folds}
+\label{sec:propC}
+% =============================================================================
+
+For $u = 1$, $K \ge 5$, and $L = 2K - 5$ ($p = K - 2$, $m = K - 3$, $e = 0$), Paper~3~\cite[Proposition~7]{Reed2026p3} established generic-weight degree $\deg_{\C}(F_K) = 2^{K-3}$ by degenerating the interface weight $t_p \to 0$, while exhibiting a codimension-$1$ weight-resonance stratum where roots escape to infinity and the affine degree drops to $6$. Here we prove that on the \emph{exact unit path}, no roots escape to infinity at any $K \ge 5$: $F_K$ is unconditionally proper over $\C$ with exact scheme length $2^{K-3}$ on every complex fiber, and admits an explicit positive Morse fold.
+
+\begin{lemma}[Reversed-Tail Odd Laurent Encoding]
+\label{lem:laurent_encoding}
+Reverse the tail variables of $X \in \C^{1 \times m}$ by numbering them $x_1, \dots, x_m$ from the far endpoint ($x_1 = H_{1,L}, \dots, x_m = H_{1,p+1}$), and form the odd Laurent polynomial $S(z) := \sum_{j=1}^m x_j (z^j - z^{-j})$. Let $(T_L^k)_{\mathrm{rev}} \in \R^{m \times m}$ denote the reversed tail--tail principal submatrix of $T_L^k$, with entries $((T_L^k)_{\mathrm{rev}})_{i,j} := (T_L^k)_{L+1-i,\,L+1-j}$ ($1 \le i, j \le m$). Then for every $0 \le k < m$, the homogeneous quadratic leading part $Q_k(x) := x^T (T_L^k)_{\mathrm{rev}} x$ of $S_k(H)$ satisfies
+\begin{equation}
+\label{eq:laurent_Qk}
+  Q_k(x) = -\frac{1}{2} [z^0]\!\left((z + z^{-1})^k S(z)^2\right).
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Write $e_j(z) := z^j - z^{-j}$ for $j \ge 1$ and $e_0(z) := 0$ (whose half-line action $(z + z^{-1}) e_j = e_{j-1} + e_{j+1}$ and orthonormality $-\frac{1}{2}[z^0](e_i e_j) = \delta_{ij}$ are formalized in Theorem~\ref{thm:L4}(a)--(b)). Let $c_k(s) := [z^s](z + z^{-1})^k$ denote the number of unconstrained $k$-step walks on $\Z$ with net displacement $s$ (so $c_k(-s) = c_k(s)$). Expanding $e_i(z) e_j(z) = z^{i+j} + z^{-(i+j)} - z^{i-j} - z^{-(i-j)}$ yields
+\[
+  -\frac{1}{2} [z^0]\!\left((z + z^{-1})^k e_i(z) e_j(z)\right) = c_k(i - j) - c_k(i + j).
+\]
+In reversed coordinates $r \in \{1, \dots, L\}$ (distance from the far wall at $0$, with the prefix-side wall at $L + 1 = 2m + 2$), any $k$-step walk starting at a tail site $i \in \{1, \dots, m\}$ with $0 \le k < m$ satisfies $i + k \le 2m - 1 < L + 1 = 2m + 2$, so no such walk can reach the far prefix wall $L + 1$. Consequently, the only absorbing boundary accessible within $k < m$ steps is $r = 0$, and by the reflection principle at $0$ the number of $k$-step walks on $\{1, \dots, L\}$ from $L + 1 - i$ to $L + 1 - j$ equals $c_k(i - j) - c_k(i + j)$. Hence $((T_L^k)_{\mathrm{rev}})_{i,j} = -\frac{1}{2}[z^0]((z + z^{-1})^k e_i(z) e_j(z))$ for all $1 \le i, j \le m$ and $0 \le k < m$, yielding~\eqref{eq:laurent_Qk}.
+\end{proof}
+
+\begin{lemma}[Exclusion of All Projective Roots at Infinity via Wronskian Elimination]
+\label{lem:no_roots_inf}
+The $m$ homogeneous quadrics $Q_0(x) = \dots = Q_{m-1}(x) = 0$ in~\eqref{eq:laurent_Qk} have no nonzero common zero $x \in \C^m \setminus \{0\}$.
+\end{lemma}
+
+\begin{proof}
+Suppose $x \in \C^m \setminus \{0\}$ satisfies $Q_0(x) = \dots = Q_{m-1}(x) = 0$. Since $S(z)^2 = \sum_{r=-2m}^{2m} c_r z^r$ is even ($c_{-r} = c_r$) and $(z + z^{-1})^k = z^k + z^{-k} + \sum_{|j| < k} \binom{k}{(k-j)/2} z^j$ (summed over $j \equiv k \pmod 2$), upper triangularity of the binomial transform forces $c_j = [z^j](S(z)^2) = 0$ for all $|j| < m$. Let $1 \le d \le m$ be the largest index with $x_d \neq 0$, and define the polynomial $C(z) := z^d S(z) = \sum_{j=1}^d x_j (z^{d+j} - z^{d-j}) \in \C[z]$. Then $\deg C = 2d$, $C(0) = -x_d \neq 0$, and $[z^{2d}] C = x_d = -C(0)$. Moreover, $C(z)^2 = z^{2d} S(z)^2$ has vanishing coefficients at every degree $2d + j$ with $|j| < m$ (hence certainly for all $d < \ell < 3d$ since $d \le m$). Therefore
+\[
+  C(z)^2 = A(z) + z^{3d} B(z), \qquad \deg A, \deg B \le d,
+\]
+where symmetry $S(1/z) = -S(z) \implies C(1/z) = -z^{-2d} C(z)$ implies $B(z) = z^d A(1/z)$, and $A(0) = C(0)^2 = x_d^2 \neq 0$ (hence also $[z^d] B = A(0) \neq 0$, so $B \not\equiv 0$). Differentiating $C^2 = A + P B$ with $P = z^{3d}$ gives $2 C C' = A' + (P' B + P B')$ with $z(P' B + P B') = (3d B + z B') P$. Applying the ring-general Wronskian elimination identity (Theorem~\ref{thm:L4}(c), zero axioms in Core Lean~4) yields
+\begin{equation}
+\label{eq:wronskian_R}
+\begin{aligned}
+  R(z) &:= z B(z) A'(z) - (3d B(z) + z B'(z)) A(z) \\
+       &\phantom{:}= C(z)\,\big(2 z B(z) C'(z) - (3d B(z) + z B'(z)) C(z)\big).
+\end{aligned}
+\end{equation}
+Thus $C(z)$ divides $R(z)$ in $\C[z]$, while $\deg A, \deg B \le d$ implies $\deg R \le 2d = \deg C$, so $R(z) = \gamma C(z)$ for some constant $\gamma \in \C$. Comparing the constant term and degree-$2d$ coefficient of $R(z)$ directly from the left side of~\eqref{eq:wronskian_R}:
+\begin{itemize}
+  \item $[z^0] R = -3d B(0) A(0)$;
+  \item $[z^{2d}] R = d\,([z^d] B)([z^d] A) - (3d + d)([z^d] B)([z^d] A) = -3d\,([z^d] B)([z^d] A) = -3d A(0) B(0)$, using $[z^d] B = A(0)$ and $[z^d] A = B(0)$.
+\end{itemize}
+Hence $[z^0] R = [z^{2d}] R$, whereas any multiple $\gamma C(z)$ has $[z^0](\gamma C) = -\gamma x_d = -[z^{2d}](\gamma C)$. Because $x_d \neq 0$, this forces $\gamma = 0$, so $R(z) \equiv 0$. On the other hand, let $j := \ord_0(B) \in \{0,\dots,d\}$ be the lowest nonzero exponent of $B$ (well-defined since $B \not\equiv 0$). Extracting the $[z^j]$ coefficient of $R(z) = z B A' - (3d B + z B') A$ gives
+\[
+  [z^j] R = 0 - (3d + j) A(0)\, [z^j] B = -(3d + j) x_d^2\, [z^j] B \neq 0,
+\]
+since $3d + j \ge 3 > 0$ in characteristic zero, $x_d \neq 0$, and $[z^j] B \neq 0$. This contradiction completes the proof.
+\end{proof}
+
+\begin{lemma}[Positive Real Morse Fold and Strict-Positivity Box]
+\label{lem:morse_fold}
+Return to forward tail coordinates $x = (H_{1,p+1},\dots,H_{1,L})^T \in \R^m$. Fix any strictly positive prefix with last two entries $a = H_{1,p-1} > 0$, $b = H_{1,p} > 0$. Set $W := 3 I_m - T_m \succ I_m$, $z := W^{-1} e_1 > 0$, and $x_0 := b z \in \R_{>0}^m$, choosing $a$ so that $\kappa := a + (x_0)_1 - 3b \neq 0$. Then:
+\begin{enumerate}
+  \item $\nabla(3 S_0 - S_1)(x_0) = 0$ and $\nabla^2(3 S_0 - S_1) = 2 W \succ 2 I_m$;
+  \item the remaining gradients $\nabla S_0(x_0), \nabla S_2(x_0), \dots, \nabla S_{m-1}(x_0)$ are linearly independent, so the tail differential at fixed prefix satisfies $\rank D_x F_K(x_0) = m - 1$ (and the full reduced differential has rank $p + m - 1$); moreover, the unit null vector $v = \frac{1}{\sqrt{10}}(0,\dots,0,1,-3)^T$ satisfies $v^T W v = \frac{18}{5} = 3.6 > 0$;
+  \item holding $(H_0, S_0, S_2, \dots, S_{m-1})$ fixed at their $x_0$-values and decreasing $S_1$ by any sufficiently small $\delta \in (0, b^2 \min_j z_j^2)$ yields a real data point $y(\delta)$---and hence an open neighborhood of $y(\delta)$ in reduced data space $\R^L$---having globally precisely two real preimages, both strictly positive.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Since $T_m$ has spectral radius $2\cos(\pi/(m+1)) < 2$, $W = 3 I_m - T_m \succ I_m$ is a symmetric M-matrix with strictly positive inverse $W^{-1} = \sum_{k \ge 0} 3^{-k-1} T_m^k > 0$, so $z = W^{-1} e_1 > 0$ and $x_0 = b z > 0$. By Theorem~\ref{thm:L5}(d), subtracting prefix-only constants gives
+\begin{equation}
+\label{eq:propC_box}
+  3 A(x) - B(x) + b^2 z_1 = (x - b z)^T W (x - b z) \ge \|x - b z\|_2^2,
+\end{equation}
+proving (1) immediately: $x_0 = b z$ is the unique global strict minimum of $3 S_0 - S_1$ with Hessian $2 W \succ 2 I_m$.
+
+For (2), compute the half-gradient $g_j := \frac{1}{2}\nabla S_j(x_0) = ((H_0, x_0^T) T_L^j\big|_{\mathrm{tail}})^T \in \R^m$ ($0 \le j \le m - 1$). Because $W x_0 = b e_1$, we have $3 x_0 - T_m x_0 = b e_1$, so $g_1 = T_m x_0 + b e_1 = 3 x_0 = 3 g_0$. Form the linear combinations $d_j := g_j - 3 g_{j-1} = ((H_0, x_0^T) T_L^{j-1}(T_L - 3 I_L)\big|_{\mathrm{tail}})^T$ for $j = 2, \dots, m - 1$, and write $u^{(1)} := (H_0, x_0^T)(T_L - 3 I_L) \in \R^L$. On every tail site $p + 1, \dots, L$, $u^{(1)}_{p+s} = (T_m x_0 + b e_1 - 3 x_0)_s = 0$, while at the last prefix site $p$, $u^{(1)}_p = a + (x_0)_1 - 3b = \kappa \neq 0$. Applying $T_L^{j-1}$ ($j = 2, \dots, m - 1$) propagates this rightmost nonzero entry strictly rightward by $1$ site per power of $T_L$, so $d_j = ((u^{(1)} T_L^{j-1})_{\mathrm{tail}})^T$ has support contained in tail coordinates $\{1, \dots, j - 1\}$ with exact entry $(d_j)_{j-1} = \kappa \neq 0$. Thus $d_2, \dots, d_{m-1}$ are triangularly independent and span the first $m - 2$ tail coordinates, while $g_0 = x_0$ has $(x_0)_m > 0$ outside that span. Since $d_2 = g_2 - 9 g_0$ and $d_j = g_j - 3 g_{j-1}$ ($j \ge 3$) is an invertible lower-triangular change of basis from $\{g_0, g_2, \dots, g_{m-1}\}$ to $\{g_0, d_2, \dots, d_{m-1}\}$, we conclude $\dim \operatorname{span}\{g_0, g_2, \dots, g_{m-1}\} = m - 1$. Combined with $g_1 = 3 g_0$, this yields $\rank D_x F_K(x_0) = m - 1$. Because the null vector $v$ is orthogonal to $e_1, \dots, e_{m-2}$ and to $x_0 = b z$ while $(W z)_m = -z_{m-1} + 3 z_m = 0$ ($m \ge 2$), we obtain $v_1 = \dots = v_{m-2} = 0$ and $3 v_{m-1} + v_m = 0$, giving the exact unit null vector $v = \frac{1}{\sqrt{10}}(0,\dots,0,1,-3)^T$ with $v^T W v = \frac{1}{10}(3 + 6 + 27) = \frac{18}{5} = 3.6$ (equivalently $v_{\Q}^T W v_{\Q} = 4$ for the rational null vector $v_{\Q} = (0,\dots,0,-\frac{1}{3},1)^T$ normalized by $(v_{\Q})_m = 1$, $\|v_{\Q}\|_2^2 = \frac{10}{9}$).
+
+For (3), restricting to the smooth $1$-dimensional manifold $\mathcal{C} = \{x \in \R^m : S_j(x) = S_j(x_0)\ (j = 0, 2, \dots, m-1)\}$ near $x_0$, the function $\Phi(x) := 3 S_0(x) - S_1(x)$ has a nondegenerate Morse minimum at $x_0$ ($\Phi'(x_0) = 0$, $\Phi''(x_0) = 2 v^T W v = \frac{36}{5} > 0$). By the Morse lemma, decreasing $S_1$ by small $\delta > 0$ (increasing $\Phi$ by $\delta$) yields a data point $y(\delta) \in \R^L$ intersecting $\mathcal{C}$ in locally exactly two regular points $x_\pm(\delta)$. Moreover, by~\eqref{eq:propC_box}, ANY real preimage $x \in \R^m$ of $y(\delta)$ satisfies $\|x - b z\|_2^2 \le \delta < b^2 \min_j z_j^2$, forcing $x_j > b z_j - b \min_\ell z_\ell \ge 0$ for every coordinate $j$ (strict positivity) and simultaneously confining all real solutions inside the Morse chart around $x_0$ as $\delta \to 0$, so $F_K^{-1}(y(\delta)) \cap \R^L = \{(H_0, x_+(\delta)^T), (H_0, x_-(\delta)^T)\}$ has globally \emph{precisely two} real preimages. By the inverse function theorem, $x_\pm(\delta)$ extend to two smooth strictly positive real branches on a sufficiently small open neighborhood $U \subset \R^L$ of $y(\delta)$ inside the open positivity box; if a sequence $y^{(n)} \to y(\delta)$ in $U$ admitted a third real preimage $x^{(n)}$, then~\eqref{eq:propC_box} would keep $x^{(n)}$ in a compact subset of $\R_{>0}^m$, so a subsequence would converge to $x_+(\delta)$ or $x_-(\delta)$, contradicting local injectivity of $F_K$ at those regular points. Hence precisely two strictly positive real preimages persist globally on $U$.
+\end{proof}
+
+\begin{theorem}[Unconditional Unit-Path Properness and Exact Scheme Length $2^{K-3}$]
+\label{thm:propC}
+For the unit path with $u = 1$, $K \ge 5$, and $L = 2K - 5$ ($m = K - 3$), the reduced moment map $F_K$ is proper over $\C$, every complex fiber has exact scheme length $2^m = 2^{K-3}$, and the generic fiber consists of $2^{K-3}$ distinct simple complex points separated by the single predetermined scalar $(R_{K+1})_{11}$. Moreover, a nonempty open set of real data admits precisely two real preimages, both strictly positive.
+\end{theorem}
+
+\begin{proof}
+Homogenizing the $m$ quadratic equations $S_k(H_0, x) = y_k$ ($0 \le k < m$) in $\Proj^m_{\C}$ with homogenizing variable $w$, their intersection with the hyperplane at infinity $\{w = 0\}$ is precisely $\{Q_0(x) = \dots = Q_{m-1}(x) = 0\}$, which is empty by Lemma~\ref{lem:no_roots_inf}. Because any positive-dimensional affine component in $\C^m$ would meet $\{w = 0\}$ in $\Proj^m$, every affine fiber is zero-dimensional. Moreover, since $Q_0,\dots,Q_{m-1}$ have no common nonzero zero in $\C^m$, compactness of the unit sphere gives $c := \min_{\|x\|_2 = 1} \max_{0 \le k < m} |Q_k(x)| > 0$; separating $S_k(H_0, x) = Q_k(x) + L_k(H_0, x) + C_k(H_0)$ into its tail-quadratic, cross-bilinear, and prefix-quadratic parts yields
+\[
+  \max_{0 \le k < m} |S_k(H_0, x)| \ge c\|x\|_2^2 - C(1 + \|H_0\|_2)^2 (1 + \|x\|_2)
+\]
+for a constant $C > 0$ depending only on $m$. Thus preimages of bounded sets in $(H_0, S_0, \dots, S_{m-1})$ are bounded in $(H_0, x)$, proving that $F_K$ is proper over $\C$. By B\'ezout's theorem, every fiber has exact scheme length $\prod_{k=0}^{m-1} 2 = 2^m = 2^{K-3}$. Because Lemma~\ref{lem:morse_fold}(3) supplies regular real points $x_\pm(\delta)$ with $\det D_x F_K(x_\pm(\delta)) \neq 0$, the branch discriminant is a proper algebraic hypersurface, so generic complex fibers are unramified and consist of $2^{K-3}$ distinct simple points. At $u = 1$ and $m = l = K - 3$, the condition $m \le l + s_{\mathrm{str}}(u - 1)$ holds identically, so Lemma~\ref{lem:witness_budget}(1) below (whose proof is independent of this section) establishes generic birationality of $(F_K, S_l)$---equivalently $(F_K, (R_{K+1})_{11})$---hence generic separation by $(R_{K+1})_{11}$. The exact two-positive-real-root open set is Lemma~\ref{lem:morse_fold}(3).
+\end{proof}
+
+\begin{remark}[Properness Contrast with $u \ge 2$ Critical Boundaries]
+\label{rem:nonproper}
+Theorem~\ref{thm:propC} does \emph{not} extend to $u \ge 2$ critical boundaries such as $(2, 11)$ ($K = 7$, $\deg_{\C} \ge 512$) or $(3, 10)$ ($K = 6$, $\deg_{\C} \ge 1{,}024$)~\cite{Reed2026p2}: whenever $m \ge K - 2$ and $u \ge 2$, the $K - 3 < m$ homogeneous quadrics $w^T (T_L^j)_{\mathrm{tail},\mathrm{tail}} w = 0$ ($0 \le j < K - 3$) admit a nonzero isotropic vector $w \in \C^m \setminus \{0\}$, and since $(T_L^j)_{\mathrm{tail},1} = 0$ for all $0 \le j < p$, setting $H_0 = 0$ and $X(t) = t\, a w^T$ ($a \in \C^u \setminus \{0\}$) embeds an unbounded complex line inside a single fiber. Thus $F_K$ is non-proper over $\C$ with a nonempty Jelonek non-properness locus~\cite{Jelonek1999}.
+\end{remark}
+
+Table~\ref{tab:propC_degrees} confirms exact homogeneous Gr\"obner quotient dimensions $4$, $8$, $16$, $32$, $64$, $128$, and $256$ ($m = 2,\dots,8$) and exact $\Q$ Sturm certification of precisely $2$ strictly positive real roots near the fold ($m = 2, 3, 4$).
+
+\inputfittedtable[\scriptsize]{3.2pt}{tables/table2_propC_single_hub.tex}
+
+% =============================================================================
+\section{Depth-6 Measurement Exhaustion and Smooth Non-Linear Lower Bounds}
+\label{sec:exhaustion}
+% =============================================================================
+
+At depth $K = 6$, $L = u + 4 + r$ ($r \ge 0$), put $D := \binom{u+1}{2}$ (denoting the symmetric hub dimension throughout this section, distinct from the $r \times r$ block of Section~\ref{sec:resultD}) and recall the signed excess $e(u, r) := u(u+r) - 3D + \binom{(u-r)_+}{2}$. Paper~3~\cite[Theorem~2]{Reed2026p3} established that $k_{\min} = e_K + 1$ fixed real linear functionals of $R_{K+1}$ are necessary and sufficient whenever $e_{K+1} < 0$. Here we supply two sharpenings specific to depth $K = 6$: (i)~closing the exact boundary $r = u + 2$ (where hub entries alone give finiteness and one mixed entry achieves birationality) versus complete $R_7$-exhaustion for all $r \ge u + 3$; and (ii)~proving that the $e + 1$ lower bound holds even for \emph{arbitrary smooth (non-linear) real scalar observables} restricted to $\R_{>0}^{u \times L}$.
+
+\begin{lemma}[Arbitrary-Depth Witness Budget and $r = u + 2$ Finiteness Witness]
+\label{lem:witness_budget}
+For any $K \ge 5$, $p = K - 2$, $l = K - 3$, and known positive-off-diagonal tridiagonal $T_L$:
+\begin{enumerate}
+  \item Whenever $m \le l + s_{\mathrm{str}}(u - 1)$ with $s_{\mathrm{str}} := \lfloor(l+1)/2\rfloor$ (which holds automatically whenever $u m \le l \binom{u+1}{2}$ by Theorem~\ref{thm:L3}(a)), the augmented map $(F_K, S_l)$ is generically birational over $\C$ (and over $\Q$ whenever $T_L$ has rational entries, or over $\Q(T_L)$ in general).
+  \item At $K = 6$ ($l = 3$) and $r = u + 2$ ($m = 2u + 2$), the augmented map $(F_6, (R_7)_{\mathrm{hub}})$ has generically injective differential (hence is generically finite).
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Let $T_* := (T_L)_{\mathrm{tail},\mathrm{tail}}$, $\chi(z) := \det(z I_m - T_*)$, and $\phi_z := (z I_m - T_*)^{-1} e_1$. For any real node $z > \lambda_{\max}(T_L) \ge \lambda_{\max}(T_*)$ (the second inequality holding by Cauchy interlacing for the principal submatrix $T_*$ of $T_L$), we have $\chi(z) > 0$, and the tridiagonal positive-off-diagonal recurrence scales $(z I_L - T_L)^{-1} e_1$ to a vector $g_z$ with tail $\phi_z$, such that $(T_L^t g_z)_{\mathrm{tail}} = z^t \phi_z$ for all $0 \le t \le l$ (since $p \ge l$ confines boundary corrections to the prefix). Each tail perturbation row $\Delta_{i,:}$ maps isomorphically to $f_i(z) := \chi(z)\, \Delta_{i,:} \phi_z$ ($\deg f_i < m$) by cyclicity of $e_1$ for $T_*$, so $\Delta_{i,:} \phi_z = f_i(z) / \chi(z)$ whenever $\chi(z) \neq 0$. Throughout, let $\Phi(H_0, X) := (S_0(H_0, X), \dots, S_l(H_0, X))$ and write $D_X \Phi(H_0, X)$ for its differential with respect to the tail $X \in \C^{u \times m}$.
+
+For (1), choose $u l$ mutually distinct real nodes $\{z_{i,\nu}\}_{1 \le i \le u,\, 1 \le \nu \le l}$ strictly above $\lambda_{\max}(T_L)$ ($l$ per row, distinct across all rows) and set row $i$ of $H(\varepsilon) = (H_0(\varepsilon), X(\varepsilon))$ to $\sum_{\nu=1}^l w_{i,\nu} g_{z_{i,\nu}}^T$ with weight $w_{i,\nu} = 1$ on $s_{\mathrm{str}}$ strong nodes and $w_{i,\nu} = \varepsilon$ on the remaining $l - s_{\mathrm{str}}$ weak nodes. Writing $q_i(z) := \prod_{\nu=1}^l (z - z_{i,\nu}) = \sum_{t=0}^l c_{i,t} z^t$ and setting $P_t := \diag(c_{1,t},\dots,c_{u,t}) \in \Sym_u$ gives an exact conormal tuple $P = (P_0, \dots, P_l) \in \ker D_X \Phi(H(\varepsilon))^T$ (since $\sum_{t=0}^l c_{i,t} (H(\varepsilon)_{i,:} T_L^t)_{\mathrm{tail}} = \sum_{\nu=1}^l w_{i,\nu} q_i(z_{i,\nu}) \phi_{z_{i,\nu}}^T = 0$). Its tail Hessian $\mathcal{H}(P)$ is block-diagonal across rows with $i$-th block $2 (q_i(T_L))_{\mathrm{tail},\mathrm{tail}}$; because every root $z_{i,\nu} > \lambda_{\max}(T_L)$, $(-1)^l q_i(T_L) \succ 0$ on $\R^L$, so every principal compression $2 (q_i(T_L))_{\mathrm{tail},\mathrm{tail}}$ is definite and $\mathcal{H}(P)$ is invertible. Define the rescaled node weights $\tilde{w}_{i,\nu} := w_{i,\nu} / \chi(z_{i,\nu})$ (nonzero whenever $w_{i,\nu} \neq 0$, since $\chi(z_{i,\nu}) > 0$). Differentiating $(S_t)_{i,j}$ ($0 \le t \le l$) at $H(\varepsilon)$ in a tail direction $\Delta$ yields, for any $\varepsilon \neq 0$, the $l + 1$ diagonal derivative equations $\sum_{\nu=1}^l \tilde{w}_{i,\nu} z_{i,\nu}^t f_i(z_{i,\nu}) = 0$ ($0 \le t \le l$), which invert via the $l \times l$ Vandermonde block to force $f_i \in W_i := \{f : \deg f < m,\ f(z_{i,\nu}) = 0\ \forall \nu\}$. Restricted to the fixed subspace $\bigoplus_{i=1}^u W_i$, the off-diagonal derivative equations for $i \neq j$, $\sum_{\mu=1}^l \tilde{w}_{j,\mu} z_{j,\mu}^t f_i(z_{j,\mu}) + \sum_{\nu=1}^l \tilde{w}_{i,\nu} z_{i,\nu}^t f_j(z_{i,\nu}) = 0$ ($0 \le t \le l$), form a linear system depending polynomially on $\varepsilon$. At $\varepsilon = 0$, the weak weights vanish while the surviving $2 s_{\mathrm{str}} \le l + 1$ strong nodes per pair $(i, j)$ retain nonzero weights $\tilde{w}_{j,\mu} = \chi(z_{j,\mu})^{-1} > 0$ and $\tilde{w}_{i,\nu} = \chi(z_{i,\nu})^{-1} > 0$ and invert by Vandermonde to force $f_i$ to vanish at every other row's $s_{\mathrm{str}}$ strong nodes; thus $f_i$ has $l + s_{\mathrm{str}}(u - 1) \ge m$ distinct zeros, forcing $f_i \equiv 0$. By upper semicontinuity of nullity (nonvanishing of a maximal minor as a polynomial in $\varepsilon$ at $\varepsilon = 0$), injectivity on $\bigoplus_i W_i$---hence $\ker D_X \Phi(H(\varepsilon)) = \{0\}$---persists for all sufficiently small $\varepsilon \neq 0$.
+
+Now consider the locus $\Omega \subset \C^{u \times L}$ of full coupling matrices $(H_0, X)$ at which (a)~$D_X \Phi(H_0, X)$ is injective and (b)~there exists a conormal $y \in \ker D_X \Phi(H_0, X)^T$ with invertible tail Hessian $\mathcal{H}(y)$. Condition~(a) defines a Zariski-open subset $\Omega_1 \subset \C^{u \times L}$, on which the conormal spaces $\ker D_X \Phi(H_0, X)^T$ have constant rank and form an algebraic vector bundle; on each principal open chart trivializing this bundle by rational basis sections $y^{(1)}, \dots, y^{(q)}$, condition~(b) is the nonvanishing of at least one coefficient of $\det(\sum_{\ell=1}^q \tau_\ell \mathcal{H}(y^{(\ell)}))$ in auxiliary variables $\tau$. Thus (a) and (b) are jointly Zariski-open conditions on $\C^{u \times L}$, and since $H(\varepsilon) \in \Omega$ for small $\varepsilon \neq 0$, $\Omega$ is nonempty Zariski-open in $\C^{u \times L}$. Restrict to any generic prefix $H_0$ in the nonempty Zariski-open projection $\pi_1(\Omega) \subset \C^{u \times p}$, where $\Omega_{H_0} := \{X \in \C^{u \times m} : (H_0, X) \in \Omega\}$ is nonempty Zariski-open in $\C^{u \times m}$ and $\Phi_{H_0}(X) := \Phi(H_0, X)$ is generically unramified onto $V_{H_0} := \overline{\Phi_{H_0}(\C^{u \times m})}$. Choosing a nonempty Zariski-open $V_0 \subset (V_{H_0})_{\mathrm{sm}}$ over which $\Phi_{H_0} : \Phi_{H_0}^{-1}(V_0) \to V_0$ is finite \'etale, for generic $X \in \Omega_{H_0} \cap \Phi_{H_0}^{-1}(V_0)$ admitting an invertible conormal Hessian $\mathcal{H}(y)$, every $X' \in \Phi_{H_0}^{-1}(\Phi_{H_0}(X))$ is an immersion point with $\im D_X \Phi_{H_0}(X') = T_{\Phi_{H_0}(X)} V_{H_0} = \im D_X \Phi_{H_0}(X)$, hence shares the identical conormal space $\ker D_X \Phi_{H_0}(X')^T = \ker D_X \Phi_{H_0}(X)^T$. Because $\Phi_{H_0}$ is quadratic in $X$, $y^T D_X \Phi_{H_0}(X) = \mathcal{H}(y) X + c(H_0, y)$ is affine-linear in $X$, so $\mathcal{H}(y)(X' - X) = 0$ forces $X' = X$ (following the quadratic stress paradigm of~\cite{GortlerHealyThurston2010}). Because this holds on a nonempty Zariski-open set of prefixes $H_0$ and tails $X$, $(H_0, X) \mapsto (H_0, \Phi(H_0, X))$---equivalently $(F_K, S_l)$---is generically injective and hence generically birational on $\C^{u \times L}$ in characteristic zero.
+
+For (2) ($l = 3$, $m = 2u + 2$), repeat the same construction with \emph{four} mutually distinct real nodes per row ($4u$ distinct nodes across all rows; $2$ strong, $2$ weak) and rescaled weights $\tilde{w}_{i,\nu} = w_{i,\nu} / \chi(z_{i,\nu})$. Because the $4$ diagonal equations $S_0,\dots,S_3$ isolate all $4$ own nodes for $\varepsilon \neq 0$, and specializing the off-diagonal linear system on $\bigoplus_i W_i$ to $\varepsilon = 0$ isolates the $2 + 2 = 4$ strong evaluations per pair, every $f_i$ vanishes at $4 + 2(u - 1) = 2u + 2 = m$ distinct nodes, so upper semicontinuity yields $\ker D_X \Phi(H(\varepsilon)) = \{0\}$ for small $\varepsilon \neq 0$. By Zariski-openness of full tail rank on $\C^{u \times L}$, $(F_6, (R_7)_{\mathrm{hub}})$ has generically injective differential on $\C^{u \times L}$ and is therefore generically finite.
+\end{proof}
+
+In what follows, we call a smooth map $\Psi$ on $\R_{>0}^{u \times L}$ \emph{generically injective} if $\Psi$ is injective on some open dense subset of $\R_{>0}^{u \times L}$.
+
+\begin{lemma}[Smooth Non-Linear Compact $1$-Manifold Lower Bound on $\R_{>0}^{u \times L}$]
+\label{lem:smooth_lower}
+At depth $K = 6$ with $e = e(u, r) \ge 0$, no $e$ fixed smooth real scalar observables $\psi_1,\dots,\psi_e : \R_{>0}^{u \times L} \to \R$ can render $(F_6, \psi_1, \dots, \psi_e)$ generically injective on $\R_{>0}^{u \times L}$.
+\end{lemma}
+
+\begin{proof}
+We import the depth-$6$ generic Jacobian rank theorem of~\cite[Theorem~1]{Reed2026p2}: on an open dense subset of $\R^{u \times L}$, $\rank DF_6 = uL - e$ and, on the chart $\{A \succ 0\}$ in the diffeomorphic reduced coordinates $(H_0, A, B, J)$ from~\eqref{eq:schur_J}, $F_6$ maps $\{A \succ 0\}$ into $\{\rank J \le s\}$, whose top smooth product stratum is
+\[
+  \mathcal{S}_{\mathrm{top}} = \R^{u \times 4} \times \Sym_u^{++} \times \Sym_u \times \{J \in \Sym_u^+ : \rank J = s\}
+\]
+($s := \min(r + 1, u)$, $\dim \mathcal{S}_{\mathrm{top}} = uL - e$), while lower-rank strata have strictly smaller dimension. Set $\mathcal{C} := \{H \in \R^{u \times L} : A(H) \succ 0\} \cap F_6^{-1}(\mathcal{S}_{\mathrm{top}})$ (open and dense in $\R^{u \times L}$) and $\mathcal{C}_+ := \mathcal{C} \cap \R_{>0}^{u \times L}$. Consider the smooth map $\Psi := (F_6, \psi_1, \dots, \psi_e) : \mathcal{C}_+ \to \mathcal{S}_{\mathrm{top}} \times \R^e$ between $uL$-dimensional manifolds.
+
+Let $W = 3 I_m - T_m \succ I_m$, $z = W^{-1} e_1 > 0$, and define the observable open positivity box $\mathcal{B}_+ := \{(H_0, A, B, J) : H_0 \in \R_{>0}^{u \times 4},\ A \succ 0,\ 3 A_{ii} - B_{ii} + b_i^2 z_1 < b_i^2 \min_j z_j^2\ \forall i\}$ (with $b = (H_0)_{:,4} > 0$). By Theorem~\ref{thm:L5}(d), for any fixed $y_F = (H_0, A, B, J) \in \mathcal{B}_+$, writing $c_i := 3 A_{ii} - B_{ii} + b_i^2 z_1 < b_i^2 \min_j z_j^2$, every real preimage $H \in F_6^{-1}(y_F)$ satisfies $\|x_i - b_i z\|_2^2 \le c_i$ for each row $i$, hence lies in the compact set $K(y_F) := \{H_0\} \times \prod_{i=1}^u \{x_i \in \R^m : \|x_i - b_i z\|_2^2 \le c_i\} \subset \R_{>0}^{u \times L}$ strictly away from $\partial \R_{>0}^{u \times L}$. Directly in coupling space, define the open neighborhood $\mathcal{O}_+ := \{(H_0, X) \in \R_{>0}^{u \times 4} \times \R^{u \times m} : (x_i - b_i z)^T W (x_i - b_i z) < b_i^2 \min_j z_j^2\ \forall i\} \subset \R_{>0}^{u \times L}$; allowing $H_0$ to vary over $\R_{>0}^{u \times 4}$, $\mathcal{O}_+$ contains every rank-$1$ tail $(H_0, b z^T)$ (where $(x_i - b_i z)^T W (x_i - b_i z) = 0$) and is therefore nonempty open in $\R_{>0}^{u \times L}$. Intersecting $\mathcal{O}_+$ with the open dense chart $\mathcal{C} \subset \{A \succ 0\}$ yields the nonempty open subset $U_{\mathrm{box}} := \mathcal{O}_+ \cap \mathcal{C} = F_6^{-1}(\mathcal{B}_+) \cap \mathcal{C}_+ \subset \mathcal{C}_+$. If $\rank D\Psi < uL$ everywhere on $U_{\mathrm{box}}$, then on an open subset of $U_{\mathrm{box}}$ where $\rank D\Psi$ attains its local maximum $< uL$, the constant-rank theorem gives positive-dimensional fibers and refutes generic injectivity. Otherwise, pick $H_* \in U_{\mathrm{box}}$ with $\rank D\Psi(H_*) = uL$; by the inverse function theorem, $\Psi$ maps a small open neighborhood $V_* \subset U_{\mathrm{box}}$ of $H_*$ diffeomorphically onto an open set $W_* \subset (\mathcal{B}_+ \cap \mathcal{S}_{\mathrm{top}}) \times \R^e$. We now split two cases:
+\begin{itemize}
+  \item \emph{Case $e \ge 1$:} Drop $\psi_e$ and set $\tilde{\Psi} := (F_6, \psi_1, \dots, \psi_{e-1}) : \mathcal{C}_+ \to \mathcal{S}_{\mathrm{top}} \times \R^{e-1}$. By Sard's theorem, choose a regular value $\tilde{y}_0 = (y_F, t_1, \dots, t_{e-1})$ of $\tilde{\Psi}$ inside the open projection of $W_*$ onto $\mathcal{S}_{\mathrm{top}} \times \R^{e-1}$, so $\Gamma := \tilde{\Psi}^{-1}(\tilde{y}_0) \subset \mathcal{C}_+$ is a nonempty smooth $1$-manifold meeting $V_*$. Because \emph{all} of $F_6(H) = y_F \in \mathcal{B}_+ \cap \mathcal{S}_{\mathrm{top}}$ is fixed along $\Gamma$, we have $\Gamma \subset K(y_F) \subset \R_{>0}^{u \times L}$; every limit point $H_\infty \in K(y_F)$ of $\Gamma$ still satisfies $F_6(H_\infty) = y_F \in \mathcal{S}_{\mathrm{top}}$ (hence $H_\infty \in \mathcal{C}_+$) and, by continuity of $\psi_1,\dots,\psi_{e-1}$ on $K(y_F)$, lies in $\Gamma$. Thus $\Gamma$ is compact and boundaryless (a finite disjoint union of circles). Applying Sard's theorem to $\psi_e|_{\Gamma}$ on the open image $\psi_e(\Gamma \cap V_*)$ yields a regular attained value $t_0$ of $\psi_e|_{\Gamma}$, whose preimage $\Psi^{-1}(\tilde{y}_0, t_0) \subset \Gamma \subset \mathcal{C}_+$ has positive \emph{even} cardinality ($\ge 2$) with $\rank D\Psi = uL$ at every preimage.
+  \item \emph{Case $e = 0$:} Here $\Psi = F_6$ extends polynomially to the entire real chart $\mathcal{C}$. Using the product factor $\Sym_u$ of $\mathcal{S}_{\mathrm{top}}$, let $\tilde{F}_6 : \mathcal{C} \to \widetilde{\mathcal{S}}_{\mathrm{top}}$ drop solely the unconstrained coordinate $B_{11}$. By Sard's theorem applied on all of $\mathcal{C}$, pick a regular value $\tilde{y}_0$ of $\tilde{F}_6$ in the open projection of $W_*$, so $\Gamma_{\R} := \tilde{F}_6^{-1}(\tilde{y}_0) \subset \mathcal{C}$ is a nonempty smooth $1$-manifold meeting $V_*$. Along $\Gamma_{\R}$, $(H_0, A \succ 0, (B_{ij})_{(i,j)\neq(1,1)}, J)$ are fixed, so $\|H\|_F^2 = \|H_0\|_F^2 + \Tr A$ is bounded and every limit point of $\Gamma_{\R}$ in $\R^{u \times L}$ retains $A \succ 0$ and $J \in \Sym_u^+$ of exact rank $s$, hence stays in $\mathcal{C}$ and in $\Gamma_{\R}$. Thus $\Gamma_{\R}$ is compact and boundaryless in $\mathcal{C}$. Choosing a regular attained value $t_0 \in B_{11}(\Gamma_{\R} \cap V_*)$ of $B_{11}|_{\Gamma_{\R}}$ produces $(\tilde{y}_0, t_0) \in W_* \subset \mathcal{B}_+ \cap \mathcal{S}_{\mathrm{top}}$ with positive \emph{even} ($\ge 2$) regular preimages in $\Gamma_{\R}$; because every such preimage satisfies $F_6(H) = (\tilde{y}_0, t_0) \in \mathcal{B}_+$, Theorem~\ref{thm:L5}(d) forces all of them strictly inside $K(\tilde{y}_0, t_0) \subset \mathcal{C}_+ \subset \R_{>0}^{u \times L}$.
+\end{itemize}
+In both cases, the inverse function theorem at two distinct regular preimages in $\mathcal{C}_+$ produces two disjoint nonempty open subsets $V_1, V_2 \subset \R_{>0}^{u \times L}$ mapped diffeomorphically onto the same open set $W$; any open dense subset of $\R_{>0}^{u \times L}$ meets $V_1$ and $V_2$ in dense open sets whose images overlap in $W$, refuting generic injectivity on $\R_{>0}^{u \times L}$.
+\end{proof}
+
+\begin{theorem}[Sharp Depth-$6$ Measurement Law, Mixed Boundary, and Exhaustion]
+\label{thm:depth6_exhaustion}
+Fix $K = 6$, $L = u + 4 + r$ ($r \ge 0$), $D = \binom{u+1}{2}$, and $e = e(u, r) \ge 0$.
+\begin{enumerate}
+  \item \textbf{Sufficiency ($r \le u + 2$):} Exactly $N_{\mathrm{add}} = e + 1$ fixed real linear scalar readings of $R_7$ suffice for generic birational recovery over $\C$ and $\Q$: for $r \le u + 1$, $e + 1$ generic hub directions (or any $e + 1$ predetermined hub diagonals when $e + 1 \le u$); for $r = u + 2$ ($e = D$ by Theorem~\ref{thm:L3}(b)), all $D$ hub entries plus any one fixed mixed entry of $R_7$.
+  \item \textbf{Smooth non-linear lower bound:} No $e$ fixed smooth real scalar observables whatsoever can achieve generic unique recovery on $\R_{>0}^{u \times L}$.
+  \item \textbf{Full-$R_7$ exhaustion ($r \ge u + 3$):} Even reading the entire matrix $R_7$ ($D + u$ independent new entries) is insufficient for generic injectivity on $\R_{>0}^{u \times L}$, since $e \ge D + u$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For (1) with $r \le u + 1$, $m = u + r \le 2u + 1 = 3 + 2(u - 1)$, so Lemma~\ref{lem:witness_budget}(1) makes $(F_6, S_3)$ generically birational; for generic $H$, every $H' \neq H$ in the $e$-dimensional $F_6$-fiber has $\Delta S_3 \neq 0$, so $k = e + 1$ generic directions $v_j \in \C^u$ impose codimension $k$ on the incidence variety of indistinguishable pairs, giving dimension $\le u L + e + (e+1)(u-1) < uL + (e+1)u$ (using the algebraic identity of Theorem~\ref{thm:L3}(d)) and proving generic birationality (transported to coordinate diagonals by $\mathrm{GL}_u$-covariance when $e + 1 \le u$). For $r = u + 2$, Theorem~\ref{thm:L3}(b) gives $e = D$; reading all $D$ hub entries yields generic finiteness by Lemma~\ref{lem:witness_budget}(2). Moreover, knowing the full mixed vector $(R_7)_{\mathrm{mix}}$ reveals column $h_5$ (since $p = 4$ and $c_4 = 1$); peeling site $1$ off $T_L$ leaves the $(L-1)$-site unit path $T_{L-1}$ with coupling $\widehat{H} := H_{:,2:L}$ (known $4$-column prefix $(h_2, h_3, h_4, h_5)$ and tail length $2u + 1$), and because every walk of length $\le 3$ on $T_L$ visiting site $1$ stays strictly inside the known prefix sites $\{1, 2, 3, 4\}$, $(F_6(H), (R_7)_{\mathrm{hub}}, (R_7)_{\mathrm{mix}})$ determines $(h_1, F_6(\widehat{H}), S_3(\widehat{H}))$ on $T_{L-1}$, which recovers $\widehat{H}$ uniquely by Lemma~\ref{lem:witness_budget}(1). Hence the full mixed vector separates the generic finite fiber, and by $\mathrm{GL}_u$-covariance any single fixed mixed entry separates it generically as well. Part (2) is Lemma~\ref{lem:smooth_lower}. Part (3) follows by combining Theorem~\ref{thm:L3}(c) with Part~(2) (Lemma~\ref{lem:smooth_lower}): for $r \ge u + 3$, Theorem~\ref{thm:L3}(c) yields $e(u, r) \ge D + u$, so all $D + u$ independent new entries of $R_7$ form at most $e$ smooth real scalar observables and therefore cannot achieve generic injectivity on $\R_{>0}^{u \times L}$.
+\end{proof}
+
+Table~\ref{tab:propB_law} certifies Theorem~\ref{thm:depth6_exhaustion} across $43/43$ depth-$6$ cases (including the $r = u + 2$ mixed-entry boundary $(2, 10)$), $36/36$ odd-depth cases, and an explicit strictly positive integer twin pair at $(1, 8)$ ($e = 1$: $[1,1,1,18,6,1,4,2]$ vs.\ $[1,1,1,18,6,2,1,4]$) sharing $R_0,\dots,R_6$ and the $k = 1$ mixed entry $h_5$ identically while separating on $(R_7)_{11}$ with $\Delta = 74$ (full replay in Supplement Section~\ref{sm:witnesses}).
+
+\inputfittedtable[\scriptsize]{3.2pt}{tables/table3_depth6_exhaustion.tex}
+
+% =============================================================================
+\section{Noisy Experimental-Design Bridge: Separation Margins, Pareto Frontiers, Fold CRLB, and Cyclic Networks}
+\label{sec:bench}
+% =============================================================================
+
+Algebraic sufficiency ($k = 1$ for finite fibers, $k = e + 1$ for continuous fibers) treats exact data. To bridge exact algebraic identifiability with noisy experimental design, \texttt{python/propA\_noise\_}\allowbreak\texttt{separation\_bench.py} executes five labelled SHA-256-seeded \texttt{float64} experiments (Experiments~1, 1B, 2, 3, and~4) directly on the ambient operator $M(H)$ (zero truth leakage, zero bare \texttt{hash()}, verified bit-exact across \texttt{PYTHONHASHSEED}; full generator selection bounds in Supplement Section~\ref{sm:bench}). We highlight an explicit modeling boundary upfront: the branch-disambiguation accuracies below adopt an \emph{oracle exact-fiber} model in which $F_K$ is noiseless and noise enters solely on the $k$ readout coordinates of $R_{K+1}$, isolating the pure geometric penalty of readout projection; only the linearized CRLB metric accounts for observation noise on $F_K$ jointly with the readouts.
+
+\paragraph{Statistical, Readout, and Linearized CRLB Models}
+Two complementary noisy metrics are reported throughout this section:
+\begin{itemize}
+  \item \emph{Oracle exact-fiber branch disambiguation and readout noise conventions:} Given noiseless depth-$K$ moments $F_K$ determining all $N_{\mathrm{fib}}$ real fiber roots $\{H^{(1)}, \dots, H^{(N_{\mathrm{fib}})}\}$ ($N_{\mathrm{fib}} = 4^u$ in Experiments~1, 1B, and~4; $N_{\mathrm{fib}} = 2$ in Experiment~3), a $k$-dimensional linear readout policy evaluates $y^{(a)} = \mathcal{L}_k(R_{K+1}(H^{(a)})) \in \R^k$. On $(R_{K+1})_{\mathrm{hub}} \in \Sym_u$, we use the isometric Frobenius vectorization $\operatorname{svec}(S) := (S_{11}, \dots, S_{uu}, \sqrt{2} S_{12}, \dots, \sqrt{2} S_{u-1,u})^T \in \R^D$ ($\|\operatorname{svec}(S)\|_2 = \|S\|_F$). Specifically: in Panels~A and~C, $k = 1$ predetermined uses $(R_6)_{11}$, $k = 1$ random uses $\langle W, (R_6)_{\mathrm{hub}} \rangle_F$ with $\|W\|_F = 1$, $k = u$ uses the $u$ unscaled hub diagonals, and full $(R_6)_{\mathrm{hub}}$ uses $\operatorname{svec}((R_6)_{\mathrm{hub}})$; in Panel~B and Supplement Table~\ref{tab:sm_pareto_full} ($u = 3$, $k = 1,\dots,6$), all three policies operate on the $6$-coordinate isometric $\operatorname{svec}$ basis (diagonals first, then $\sqrt{2}(R_6)_{pq}$ for $p < q$)---canonical taking the first $k$ coordinates, D-optimal greedily picking $k$ coordinates from that same $6$-entry list, and random orthonormal applying the first $k$ columns of a Haar-random $Q \in O(6)$ (explaining why all three $k = 6$ rows share identical $\Delta_{\min}$ and CRLB). Starting from ground-truth branch $H^{(1)}$, we observe $y_{\mathrm{obs}} = y^{(1)} + \eta$ with $\eta \sim \mathcal{N}(0, \sigma^2 I_k)$ solely on those $k$ readout coordinates (with $F_K$ noiseless), and classify by $\hat{a} = \arg\min_a \|y_{\mathrm{obs}} - y^{(a)}\|_2$. Accuracy is averaged over $1{,}000$ independent noise trials per instance and $\sigma$ across $N = 20$ instances; worst-case margin is $\Delta_{\min} := \min_{a < b} \|y^{(a)} - y^{(b)}\|_2$.
+  \item \emph{Unit-$\sigma$ linearized Gaussian CRLB:} At a regular point $H$, $\mathrm{CRLB}(F_K) := (\Tr((J_{F_K}^T J_{F_K})^{-1}))^{1/2}$ is the unit-variance ($\sigma = 1$) linearized Gaussian total parameter RMSE lower-bound factor for \emph{locally unbiased} estimators under i.i.d.\ $\mathcal{N}(0, \sigma^2)$ noise on all observed rows jointly (scaling linearly as $\sigma \cdot \mathrm{CRLB}$). Because it is computed strictly from the local Jacobian at a single regular point, this CRLB quantifies local parameter precision only and says nothing about global branch ambiguity across separated fiber preimages (as illustrated in Table~\ref{tab:fold_circle_crlb} Panel~B, where $k = 1$ yields a finite local CRLB alongside twin pairs with a $50\%$ global branch-identification ceiling). Here $J_{F_K}$ stacks exact analytical derivatives with respect to $\operatorname{vec}(H) \in \R^{uL}$ of all distinct upper-triangular entries $\{(R_j)_{pq} : 1 \le p \le q \le u + 1\}$ for $j = 3, \dots, K$ (omitting $R_0, R_1, R_2$, which are constant in $H$) with \emph{unit weight} ($1$, no $\sqrt{2}$) per distinct entry, whereas augmented rows from $(R_{K+1})_{\mathrm{hub}}$ follow the exact readout scaling specified above (including $\sqrt{2}$ on off-diagonal $\operatorname{svec}$ coordinates).
+\end{itemize}
+
+\paragraph{Experiments 1 \& 1B: 1D-Projection Compression and the $k = 1,\dots,6$ Pareto Frontier}
+At balanced $K = 5$, $L = u + 4$ ($u \in \{1, 2, 3\}$), we enumerate \emph{all} $4^u \in \{4, 16, 64\}$ exact real solutions via closed-form spectral interlacing at $h_3 = 0$ followed by verified Newton homotopy continuation to generic nonzero prefixes ($N = 20$ instances/dimension, max ambient $F_5$ residual $< 10^{-10}$, $1{,}000$ Gaussian noise trials per $\sigma$). Table~\ref{tab:propA_noise_bench} Panel~A and Figure~\ref{fig:propA_tradeoff}(a) expose a rapidly growing conditioning price over $u \le 3$ behind algebraic minimality (whether this gap compression grows exponentially in $u$ asymptotically remains an open empirical observation/conjecture): while a single predetermined hub diagonal $(R_6)_{11}$ separates all $4^u$ roots algebraically, projecting $4^u$ points onto $\R^1$ compresses the median minimum pairwise gap $\Delta_{\min}$ by $45.6\times$ at $u = 2$ (per-instance median ratio $43.3\times$) and $1{,}511.6\times$ at $u = 3$ (per-instance median ratio $1{,}167.6\times$) relative to reading full $(R_6)_{\mathrm{hub}}$. At $\sigma = 10^{-3}$ and $u = 3$, $k = 1$ drops to $94.2\%$ ($72.0\%$ at $\sigma = 10^{-2}$), whereas $k = u$ diagonals and full $(R_6)_{\mathrm{hub}}$ stay at $100.0\%$.
+
+Sweeping all intermediate budgets $k = 1,\dots,6$ at $(3, 7)$ ($64$ roots; Table~\ref{tab:propA_noise_bench} Panel~B, Figure~\ref{fig:propA_tradeoff}(b), full $\sigma$-sweep in Supplement Table~\ref{tab:sm_pareto_full}, using an independent SHA-256 noise and random-projection stream on the same 20 instances) uncovers two sharp experimental-design findings:
+\begin{enumerate}
+  \item \emph{Sharp knee at $k = 2$:} Adding a \emph{single extra scalar} beyond the algebraic minimum ($k = 1 \to 2$) jumps the canonical median separation gap by $90.6\times$ ($3.29\times 10^{-4} \to 2.98\times 10^{-2}$) and lifts $\sigma = 10^{-2}$ branch accuracy from $72.1\%$ to $100.0\%$ (reaching $5.25\times 10^{-2}$ under random orthonormal projections---$159.6\times$ above canonical $k = 1$ and a $62.6\times$ within-policy jump from $8.39\times 10^{-4}$).
+  \item \emph{Worst-case margin vs.\ local D-optimality:} Local D-optimal Fisher-greedy selection ($\max \log\det(J_k^T J_k)$, where $J_k$ stacks the base moment Jacobian $J_{F_K}$ with the $k$ selected readout rows from $\operatorname{svec}((R_{K+1})_{\mathrm{hub}})$) improves $k = 1$ over canonical $(R_6)_{11}$ by $3.7\times$ ($1.21\times 10^{-3}$ vs.\ $3.29\times 10^{-4}$), achieves strictly lower local CRLB across $k = 1,\dots,5$, and attains higher average branch accuracy across $k \in \{2, 3, 4, 5\}$ at the high-noise level $\sigma = 10^{-1}$ ($83.9\%$, $98.7\%$, $99.8\%$, $99.9\%$ vs.\ $76.9\%$, $95.2\%$, $98.0\%$, $99.6\%$; Supplement Table~\ref{tab:sm_pareto_full}). By contrast, at $k = 3$ canonical hub diagonals achieve a $1.8\times$ \emph{larger} median worst-case minimum pairwise gap $\Delta_{\min}$ ($1.49\times 10^{-1}$ vs.\ $8.30\times 10^{-2}$) and slightly edge out D-optimal at $k = 2, \sigma = 10^{-2}$ ($100.0\%$ vs.\ $99.7\%$). This separates worst-case pairwise margin across all $\binom{64}{2} = 2{,}016$ root pairs from bulk nearest-neighbor separation at large $\sigma$.
+\end{enumerate}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig1_propA_pareto_tradeoff.pdf}
+  \caption{Algebra-vs.-noise experimental-design tradeoff on balanced $K = 5$ exact $4^u$-root real fibers ($N = 20$ instances/dimension). (a)~Median minimum pairwise gap $\Delta_{\min}$ vs.\ $u$, showing $45.6\times$ ($u=2$) and $1{,}511.6\times$ ($u=3$) 1D-projection compression (per-instance median ratios $43.3\times$ and $1{,}167.6\times$). (b)~Complete $k = 1,\dots,6$ readout Pareto frontier at $(3, 7)$ ($64$ roots), showing the $90.6\times$ jump at $k = 2$ and canonical diagonals achieving a $1.8\times$ larger worst-case $\Delta_{\min}$ than local D-optimal greedy at $k = 3$ (while D-optimal attains lower CRLB and higher accuracy at $\sigma = 10^{-1}$; Table~\ref{tab:sm_pareto_full}).}
+  \label{fig:propA_tradeoff}
+\end{figure}
+
+\inputfittedtable[\scriptsize]{2.6pt}{tables/table4_propA_pareto_bench.tex}
+
+\paragraph{Experiment 2: Single-Scalar Fold Stabilization (Theorem~\ref{thm:propC})}
+Near the unit-path positive fold of Lemma~\ref{lem:morse_fold} ($u = 1$, $K = 5, 6, 7, 8$, $L = 5, 7, 9, 11$), stepping by $\delta = \rho \delta_{\max}$ ($\delta_{\max} = b^2 \min_j z_j^2$, $\rho \in [10^{-4}, 0.5]$) yields numerically converged positive twin pairs solving the reduced tail system $(S_0,\dots,S_{m-1})$ to Euclidean Newton residual $< 10^{-12}$ (stopping threshold $10^{-14}$), whose entrywise ambient port-moment discrepancies $\max_{0 \le j \le K}\|R_j(H_+) - R_j(H_-)\|_{\max}$ stay $\le 2.3\times 10^{-13}$ at $\rho = 10^{-4}$ (Table~\ref{tab:fold_circle_crlb}, Panel~A) and reach at most $7.3\times 10^{-12}$ at larger $\rho$ and $K$ (up to $\rho = 0.5, K = 8$ in Supplement Table~\ref{tab:sm_fold_full}). As $\delta \to 0$, the unit-$\sigma$ linearized Gaussian Cram\'er--Rao lower bound $\mathrm{CRLB}(F_K)$ diverges as $\Theta(\delta^{-1/2})$; adding one predetermined scalar $(R_{K+1})_{11}$ both separates the positive twin pair and stabilizes the linearized CRLB by $9.3\times$--$33.5\times$ at $\rho = 10^{-4}$ (Table~\ref{tab:fold_circle_crlb} Panel~A, Figure~\ref{fig:fold_hfree}(a), full sweep in Supplement Table~\ref{tab:sm_fold_full}).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig2_fold_crlb_and_hfree.pdf}
+  \caption{(a)~Unit-path positive-fold linearized Gaussian CRLB vs.\ relative fold distance $\delta/\delta_{\max}$ ($K = 5, 6, 7, 8$): $F_K$ alone diverges as $\Theta(\delta^{-1/2})$ whereas adding one predetermined scalar $(R_{K+1})_{11}$ stabilizes local precision by $9.3\times$--$33.5\times$ at $\rho = 10^{-4}$. (b)~Theorem~\ref{thm:resultD} $h$-free cleared-determinant monomial collapse for $P_{\mathrm{clr}}^+$ across $r \in \{1, 2, 3\}$ ($3.9\times$ at $r=1$, $63.5\times$ at $r=2$, $2{,}798.4\times$ at $r=3$).}
+  \label{fig:fold_hfree}
+\end{figure}
+
+\paragraph{Experiments 3 \& 4: Topological $e = 1$ Twin Transitions and Direct Cyclic Network Recovery}
+Table~\ref{tab:fold_circle_crlb} Panel~B and Figure~\ref{fig:cyclic_circle}(a) visualize Theorem~\ref{thm:depth6_exhaustion} on two $e = 1$ depth-$6$ systems: a $(1, 8)$ fold slice and a rank-$111$ strictly positive simultaneous-column Givens circle at $(7, 16)$ ($\min H_{ij} = 0.534$, ambient entrywise moment discrepancy $\max_{0\le j\le 6}\|R_j(\theta) - R_j(0)\|_{\max} = 2.91\times 10^{-11}$ around the loop and $2.18\times 10^{-11}$ between the bisected twins). On both systems, $k = 0$ leaves rank deficiency ($\mathrm{CRLB} = \infty$); $k = 1 = e$ restores full local Jacobian rank ($8/8$ and $112/112$) yet leaves floating-point twins whose $k = 1$ separation is zero to working precision ($4.26\times 10^{-14}$ on the $(1,8)$ fold slice with ambient $\max|\Delta R_{0..6}| = 7.11\times 10^{-14}$, and zero to \texttt{float64} precision on the $(7,16)$ circle; $50\%$ coin-flip ambiguity at every $\sigma > 0$, seen geometrically as a vertical line slicing the closed loop $(R_7)_{11}(\theta)$ vs.\ $(R_7)_{33}(\theta)$ in Figure~\ref{fig:cyclic_circle}(a), whereas the integer $(1,8)$ pair of Section~\ref{sec:exhaustion} is a truly exact twin); and $k = 2 = e + 1$ separates globally (gap $2.47\times 10^{-3}$ with $43.6\times$ CRLB gain at $(1,8)$, and gap $7.45$ at $(7,16)$).
+
+Finally, Table~\ref{tab:fold_circle_crlb} Panel~C and Figure~\ref{fig:cyclic_circle}(b) exercise Lanczos/Krylov reduction directly on a $6$-node \emph{non-tridiagonal} chordal symmetric network $A_{\mathrm{hid}}$ ($6$ nonzero off-tridiagonal chords, Krylov $\det = -2.06$; explicit matrix and Lanczos $T_6$ in Supplement Section~\ref{sm:bench}) coupled to $u = 2$ hubs at depth $K = 5$. Transforming all $16$ exact weighted-tridiagonal roots back via $H_{\mathrm{orig}} = H_{\mathrm{tri}} Q^T$ preserves $R_0,\dots,R_6$ to $1.42\times 10^{-14}$ directly on $A_{\mathrm{hid}}$, confirming single-scalar $(R_6)_{11}$ algebraic resolution alongside the same $117.9\times$ 1D-projection compression ($4.61\times 10^{-3}$ vs.\ $5.43\times 10^{-1}$, $87.8\%$ vs.\ $100.0\%$ at $\sigma = 10^{-2}$). We emphasize honestly (per~\cite[Proposition~5 and Example~8.1]{Reed2026p3}) that while complex/real generic identifiability and Krylov moment invariance transfer verbatim to general cyclic operators, strict positive-orthant multiplicity is coordinate-dependent and can vanish for signed cyclic operators.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig3_cyclic_and_e1_circle.pdf}
+  \caption{(a)~Closed loop $((R_7)_{11}(\theta), (R_7)_{33}(\theta))$ along the strictly positive rank-$111$ circle at $(7, 16)$ ($e = 1$): any interior level of the single reading $(R_7)_{11}$ slices the loop at twins whose $k = 1$ separation is zero to working precision (ambient moments agreeing to $2.91\times 10^{-11}$), resolved globally ($\Delta = 7.45$) by adding a second diagonal reading ($k = 2 = e + 1$). (b)~Noisy branch disambiguation accuracy directly on the $6$-node non-tridiagonal cyclic chordal network ($u = 2$, $K = 5$, $16$ roots, $6$ chords) across readout budgets $k = 1, 2, 3$.}
+  \label{fig:cyclic_circle}
+\end{figure}
+
+\inputfittedtable[\scriptsize]{2.6pt}{tables/table5_fold_circle_cyclic.tex}
+
+% =============================================================================
+\section{Zero-Mathlib Core Lean~4 Formalization}
+\label{sec:lean}
+% =============================================================================
+
+Complementing the formal-verification components across the Coupled-Chains series~\cite{Reed2026p1,Reed2026p2,Reed2026p3}, we formalize five universal algebraic and finite-combinatorial cores in two standalone, zero-Mathlib Core Lean~4 modules under \nolinkurl{lean/} (\texttt{leanprover/lean4:v4.36.0}): the core development \texttt{OptimalMeasurementPaper3.lean} (1,215 lines; 51 theorems, 16 definitions, custom commutative-ring class \texttt{CRing R} with computable finite sums \texttt{finSum}) and its zero-tactic statement bridge \texttt{OptimalMeasurementPaper3\_}\allowbreak\texttt{Statement.lean} (162 lines; 19 exported bridge theorems, zero \texttt{by} blocks; legacy \texttt{Paper3}/\allowbreak\texttt{p3}/\allowbreak\texttt{propA}/\allowbreak\texttt{propB}/\allowbreak\texttt{resultD} identifiers preserve historical artifact continuity with~\cite{Reed2026p3}). Every theorem passes \texttt{lake env leanchecker -{}-fresh} with zero \texttt{sorry}, zero \texttt{native\_decide}, zero build warnings, and axioms strictly restricted to \texttt{[propext, Quot.sound]} (zero \texttt{Classical.choice}; \texttt{L4c} uses zero axioms). Table~\ref{tab:lean_summary} summarizes the five theorem groups (alongside independent modular and fraction-free integer Bareiss~\cite{Bareiss1968} cross-validation), with the full 19-theorem catalog in Supplement Table~\ref{tab:sm_lean_catalog}.
+
+\begin{leantheorem}[Signed Excess, Schur Equivalence, and Small-Tail Bound; \texttt{L1a}--\texttt{L1d}]
+\label{thm:L1}
+Define the $\Z$-valued functions $e_{\mathrm{odd}}(d, u, m) := u(m - d(u + 1)) \in \Z$, and for all $d, u, m \in \N$ with $m + d \ge d u$ put $n := m + d - d u \in \N$, $s := \binom{n}{2} - \binom{(n - u)_+}{2} \in \N$, and $e_{\mathrm{even}}(d, u, m) := s - 2 d u \in \Z$ (all subtractions in~(a)--(c) are taken in $\Z$). Then for all $d, u, m \in \N$:
+(a)~$u m - 2d \binom{u+1}{2} = e_{\mathrm{odd}}(d, u, m)$;
+(b)~whenever $m > d u$, $u m - (2d + 1)\binom{u+1}{2} + \binom{(u - n)_+ + 1}{2} = s - 2du = e_{\mathrm{even}}(d, u, m)$;
+(c)~at $K = 6$ ($d = 1$, $m = u + r$) for all $u, r \in \N$ with $r + 1 \le u$, $2 e_{\mathrm{even}}(1, u, u+r) = r(r+1) - 4u$;
+(d)~for all $d \ge 1$, $u \ge 1$, and $n' \in \N$ with $n' \le d$, $\binom{n'}{2} - \binom{(n'-u)_+}{2} \le u(d - 1) < 2 d u$ (constructively closing the uniform small-tail estimate of~\cite[Lemma~4.1]{Reed2026p3} for all $d, u \ge 1$).
+\end{leantheorem}
+
+\begin{leantheorem}[Hall, Reverse-Hall, and Cyclic-Clique Combinatorial Core; \texttt{L2a}--\texttt{L2d}]
+\label{thm:L2}
+For all $u, n, k, j, c \in \N$:
+(a)~when $u$ indices are distributed evenly into $n \ge 1$ bins ($q := \lfloor u/n\rfloor$), any $j$-subset ($0 \le j \le n$) containing $a$ remainder bins of size $q + 1$, where $\max(0, j - (n - (u \bmod n))) \le a \le \min(j, u \bmod n)$, has total cardinality $c_0 := j q + a$ satisfying $|n c_0 - j u| \le j(n - j)$;
+(b)~for $1 \le j \le n \le u$, $k \ge 2$, $\binom{n}{2} < k u$, and $c \ge j$ satisfying the lower bound $j u - j(n - j) \le n c$ from (a), the strict Hall inequality $\binom{j}{2} < k c$ holds;
+(c)~for $0 \le j \le n \le u$, $n \ge 1$, $k \ge 2$, $k u \le \binom{n}{2}$, and $c \in \N$ satisfying the upper bound $n c \le j u + j(n - j)$ from (a), the reverse-Hall inequality $2 k c \le j(2n - j - 1)$ holds (the hypothesis $k \ge 2$ in~(b)--(c) is retained from the Lean bridge signature, though the algebraic inequalities themselves hold without it);
+(d)~for $1 \le u < n$ and $s := \binom{n}{2} - \binom{n - u}{2}$, $2s = u(2(n-u) + u - 1)$, $s < k u \implies (n-u) + \lfloor u/2\rfloor \le k$, and $k u \le s \implies k \le (n-u) + \lfloor(u-1)/2\rfloor$.
+\end{leantheorem}
+
+\begin{leantheorem}[Measurement Budget, Mixed Boundary, and Exhaustion Algebra; \texttt{L3a}--\texttt{L3d}]
+\label{thm:L3}
+For all $l, u, m, r, L, e_0 \in \N$:
+(a)~$u \ge 1$ and $u m \le l \binom{u+1}{2} \implies m \le l + \lfloor(l+1)/2\rfloor (u - 1)$;
+(b)~at $K = 6$, $e(u, u + 2) = \binom{u+1}{2} = D$ for all $u$;
+(c)~for all $r \ge u + 3$, $e(u, r) \ge D + u$;
+(d)~for all $u \ge 1$, $u L + e_0 + (e_0 + 1)(u - 1) + 1 = u L + (e_0 + 1) u$.
+\end{leantheorem}
+
+\begin{leantheorem}[Laurent Path Action, Orthonormality, and Wronskian Identity; \texttt{L4a}--\texttt{L4c}]
+\label{thm:L4}
+(a)~On the odd Laurent basis $e_j(z) = z^j - z^{-j}$ ($j \ge 1$, $e_0 = 0$), $(z + z^{-1}) e_j = e_{j-1} + e_{j+1}$;
+(b)~$[z^0](e_i e_j) = -2 \delta_{ij}$ for all $i, j \ge 1$;
+(c)~over any commutative ring \texttt{CRing R} (zero axioms), if $C^2 = A + P B$, $2 C C' = A' + (P' B + P B')$, and $z(P' B + P B') = (3d B + z B') P$, then $z B A' - (3d B + z B') A = C \cdot (2 z B C' - (3d B + z B') C)$.
+\end{leantheorem}
+
+\begin{leantheorem}[Transfer-Determinant $G$-Self-Adjointness, $h$-Free, and Box Identities; \texttt{L5a}--\texttt{L5d}]
+\label{thm:L5}
+Over any commutative ring \texttt{CRing R}:
+(a)--(b)~for symmetric $Q, B, D, S$, $K_0 = (B - x b^T - b x^T) Q$, $G = \diag(Q, D)$, and $M = \bigl(\begin{smallmatrix} K_0 & E D \\ E^T Q & S D \end{smallmatrix}\bigr)$, $G M = M^T G$;
+(c)~$D E^T Q = (E D)^T Q$, eliminating $D^{-1}$ under left clearing by $\diag(I_u, D)$;
+(d)~for $W = \tau I - T$ symmetric with $W z = e_1$, $(x - b z)^T W (x - b z) = \tau(x^T x) - (x^T T x + 2 b x_1) + b^2 z_1$.
+\end{leantheorem}
+
+Consistent with Table~\ref{tab:tiers}, this Lean~4 suite certifies the five finite algebraic, combinatorial, Laurent-basis, and ring-general matrix cores (Theorems~\ref{thm:L1}--\ref{thm:L5}), while the algebraic-geometric, analytic, and Gr\"obner arguments (Lemmas~\ref{lem:chart_nonempty}--\ref{lem:smooth_lower} and Theorems~\ref{thm:resultD}, \ref{thm:propC}, and~\ref{thm:depth6_exhaustion}) are proved conventionally in Tier~(ii).
+
+\inputfittedtable[\scriptsize]{3.2pt}{tables/table6_lean_and_crossval.tex}
+
+% =============================================================================
+\section{Conclusion, Open Problems, and Disclosures}
+\label{sec:conclusion}
+% =============================================================================
+
+Building directly upon the Coupled-Chains Trilogy~\cite{Reed2026p1,Reed2026p2,Reed2026p3}, this paper addressed four complementary problems with four-tier verification (proofs complete modulo the cited companion theorems of~\cite{Reed2026p2,Reed2026p3}): fixed-excess $O_r(u^3)$ rational decoding sharpened by $h$-free cleared transfer determinants (Theorem~\ref{thm:resultD}, Algorithm~\ref{alg:hfree_decoder}), unconditional unit-path properness over $\C$ with exact scheme length $2^{K-3}$ and positive Morse folds (Theorem~\ref{thm:propC}), depth-$6$ exhaustion and smooth non-linear lower bounds (Theorem~\ref{thm:depth6_exhaustion}) paired with an algebra-vs.-noise experimental-design Pareto and Cram\'er--Rao study (Section~\ref{sec:bench}), and a zero-Mathlib Core Lean~4 formalization of five supporting algebraic and combinatorial cores (Theorems~\ref{thm:L1}--\ref{thm:L5}).
+
+Four open problems stand out: (1)~computing the quadratic conormal stress $P(H)$ directly from observations without a Gr\"obner basis; (2)~exploiting the sparse structure of the $12{,}870$-monomial $h$-free $r = 2$ transfer system for practical \texttt{float64} decoding; (3)~deriving provable maximin $k$-scalar readout designs maximizing $\Delta_{\min}(k)$ over exponential fibers; and (4)~determining exact characteristic-$0$ critical degrees for non-proper $u \ge 2$ boundaries such as $(2, 11)$ and $(3, 10)$.
+
+\paragraph{Disclosure on AI Use}
+Per the SIAM Editorial Policy on Artificial Intelligence, the author discloses that large language models (Google Gemini, OpenAI GPT/Codex, and Anthropic Claude models) assisted with mathematical exploration, proof drafting and verification, zero-Mathlib Core Lean~4 formalization, exact certificate and numerical benchmark software, and manuscript preparation. All claims are partitioned across Table~\ref{tab:tiers}. This working preprint has \emph{not yet been externally peer reviewed}. No AI tool is an author (sole human author: Dustin Reed). The author assumes responsibility for all content.
+
+\bibliographystyle{siamplain}
+\bibliography{references}
+
+\end{document}

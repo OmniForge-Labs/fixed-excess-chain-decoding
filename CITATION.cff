@@ -1,0 +1,46 @@
+cff-version: 1.2.0
+message: "If you use this working preprint, Core Lean 4 formalization, exact algebraic certificates, or conditioning benchmark suite, please cite it as below."
+title: "Fixed-Excess O_r(u^3) Algebraic Decoding, Unit-Path Properness, Noisy Experimental Design, and Core Lean 4 Formalization for Boundary-Probed Coupled Chains"
+version: "1.1.1"
+doi: "10.5281/zenodo.25626057"
+date-released: "2026-12-25"
+authors:
+  - family-names: "Reed"
+    given-names: "Dustin"
+    affiliation: "Omniforge Labs"
+    email: "research@omniforge.biz"
+    orcid: "https://orcid.org/0009-0001-3463-3143"
+license: "MIT AND CC-BY-4.0"
+keywords:
+  - "inverse eigenvalue problems"
+  - "boundary matrix moments"
+  - "fixed-excess algebraic decoding"
+  - "polynomial properness"
+  - "optimal experimental design"
+  - "Cramer-Rao lower bound"
+  - "Lean 4 formalization"
+references:
+  - type: article
+    title: "Exact Exponential Ambiguity and Optimal Depth-Six Recovery from Boundary Matrix Moments in Balanced Coupled Chains"
+    version: "4.1.0"
+    doi: "10.5281/zenodo.25582932"
+    authors:
+      - family-names: "Reed"
+        given-names: "Dustin"
+        orcid: "https://orcid.org/0009-0001-3463-3143"
+  - type: article
+    title: "Sharp Local Identifiability, Universal Schur-Complement Obstructions, Fiber-Degree Transitions, and Constant-Depth Recovery for Longer Coupled Chains"
+    version: "2.1.1"
+    doi: "10.5281/zenodo.25614422"
+    authors:
+      - family-names: "Reed"
+        given-names: "Dustin"
+        orcid: "https://orcid.org/0009-0001-3463-3143"
+  - type: article
+    title: "A Complete Identifiability Classification and Sharp Measurement Bounds for Coupled Chains from Boundary Matrix Moments"
+    version: "2.0.0"
+    doi: "10.5281/zenodo.25614562"
+    authors:
+      - family-names: "Reed"
+        given-names: "Dustin"
+        orcid: "https://orcid.org/0009-0001-3463-3143"

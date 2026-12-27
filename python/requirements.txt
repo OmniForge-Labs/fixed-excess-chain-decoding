@@ -1,0 +1,5 @@
+# Note: python/verify_p3_exact_certs.py requires ZERO third-party packages (pure Python 3 stdlib only).
+# The packages below are required only to regenerate exact certificates, benchmarks, and PDF figures.
+numpy>=1.26
+sympy>=1.13
+matplotlib>=3.8

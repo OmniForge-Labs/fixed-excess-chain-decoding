@@ -1,0 +1,62 @@
+% Shared preamble for Paper #4 SIAM manuscript & Supplementary Materials.
+% Uses unmodified official SIAM LaTeX macro class `siamart251216.cls` (Dec 2025).
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsfonts,amssymb}
+\setcounter{MaxMatrixCols}{20}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{epstopdf}
+\usepackage{algorithmic}
+\usepackage[nopatch=eqnum]{microtype}
+\ifpdf
+  \DeclareGraphicsExtensions{.pdf,.eps,.png,.jpg}
+\else
+  \DeclareGraphicsExtensions{.eps}
+\fi
+
+\newcommand{\creflastconjunction}{, and~}
+
+\theoremstyle{plain}
+\theoremheaderfont{\normalfont\itshape}
+\theorembodyfont{\normalfont}
+\theoremseparator{.}
+\theoremsymbol{}
+\newtheorem{remark}{Remark}[section]
+\newtheorem{example}{Example}[section]
+
+\theoremstyle{plain}
+\theoremheaderfont{\normalfont\sc}
+\theorembodyfont{\normalfont\itshape}
+\theoremseparator{.}
+\theoremsymbol{}
+\newtheorem{leantheorem}{Theorem}
+\renewcommand{\theleantheorem}{L\arabic{leantheorem}}
+\crefname{leantheorem}{Theorem}{Theorems}
+\Crefname{leantheorem}{Theorem}{Theorems}
+
+\DeclareRobustCommand{\OrUcube}{$O_r(u^3)$}
+
+\headers{Fixed-Excess Decoding for Coupled Chains}{D. Reed}
+
+\title{Fixed-Excess \texorpdfstring{\OrUcube}{Or(u3)} Algebraic Decoding, Unit-Path Properness, Noisy Experimental Design, and Core Lean~4 Formalization for Boundary-Probed Coupled Chains\thanks{Preprint Version~1.1.1 (Zenodo DOI \url{https://doi.org/10.5281/zenodo.25626057}; Concept DOI \url{https://doi.org/10.5281/zenodo.25614992}; superseding archived Versions~1.1.0, \url{https://doi.org/10.5281/zenodo.25619573}, and~1.0.0, \url{https://doi.org/10.5281/zenodo.25614993}; not yet externally peer reviewed). Fourth paper in the Coupled-Chains series, building directly upon Reed~\cite{Reed2026p1} (Balanced Coupled Chains, v4.1.0), Reed~\cite{Reed2026p2} (Longer Coupled Chains, v2.1.1), and Reed~\cite{Reed2026p3} (Complete Identifiability Classification and Sharp Measurement Bounds, v2.0.0). Companion standalone zero-Mathlib Core Lean~4 formalizations, pure-stdlib zero-float exact algebraic certificates, auto-generated table and figure scripts, and deterministic conditioning benchmarks accompany this manuscript.}}
+
+\author{Dustin Reed\thanks{Omniforge Labs (\email{research@omniforge.biz}, ORCID: \url{https://orcid.org/0009-0001-3463-3143}).}}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\Proj}{\mathbb{P}}
+\newcommand{\Tr}{\operatorname{tr}}
+\newcommand{\adj}{\operatorname{adj}}
+\newcommand{\rank}{\operatorname{rank}}
+\newcommand{\im}{\operatorname{im}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\Sym}{\operatorname{Sym}}
+\newcommand{\codim}{\operatorname{codim}}
+\newcommand{\ord}{\operatorname{ord}}

@@ -1,0 +1,173 @@
+% Official SIAM Supplementary Materials using unmodified `siamart251216.cls`
+\documentclass[supplement,hidelinks,onefignum,onetabnum]{siamart251216}
+
+\input{shared_header}
+\headers{Fixed-Excess Coupled Chains}{D. Reed}
+\externaldocument[][nocite]{manuscript}
+
+\setlength{\textfloatsep}{7pt plus 2pt minus 2pt}
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+\setlength{\intextsep}{7pt plus 2pt minus 2pt}
+\raggedbottom
+\makeatletter
+\g@addto@macro\UrlBreaks{\do\_}
+\makeatother
+
+\newsavebox{\fittedtabbox}
+\newcommand{\inputfittedtable}[3][\scriptsize]{%
+  \begingroup
+  \let\origtabular\tabular
+  \let\origendtabular\endtabular
+  \renewenvironment{tabular}[1]{%
+    \begin{lrbox}{\fittedtabbox}%
+    #1\setlength{\tabcolsep}{#2}\renewcommand{\arraystretch}{1.04}%
+    \origtabular{##1}%
+  }{%
+    \origendtabular
+    \end{lrbox}%
+    \ifdim\wd\fittedtabbox>0.985\textwidth
+      \resizebox{0.985\textwidth}{!}{\usebox{\fittedtabbox}}%
+    \else
+      \usebox{\fittedtabbox}%
+    \fi
+  }%
+  \input{#3}%
+  \endgroup
+}
+
+\ifpdf
+\hypersetup{
+  pdftitle={Supplementary Materials: Fixed-Excess Cubic-Time Algebraic Decoding, Unit-Path Properness, Noisy Experimental Design, and Core Lean 4 Formalization for Boundary-Probed Coupled Chains},
+  pdfauthor={Dustin Reed}
+}
+\fi
+
+\begin{document}
+
+\maketitle
+
+\section*{Index of Supplementary Materials}
+Per SIAM supplementary-material guidelines, this document collects supporting formal inventories, explicit exact witnesses, full numerical diagnostic sweeps, and the clean-room replay specification referenced in the main manuscript (every primary theorem proof---Lemmas~\ref{lem:chart_nonempty}--\ref{lem:smooth_lower} and Theorems~\ref{thm:resultD}, \ref{thm:propC}, \ref{thm:depth6_exhaustion}---appears in full in the main text, complete modulo the explicitly cited companion results~\cite{Reed2026p2,Reed2026p3}). Across both documents there are 12 tables in total (Tables~1--7 in the main manuscript and Tables~SM1--SM5 here); all 10 auto-generated tables in \nolinkurl{paper/tables/}---the formal Core Lean~4 bridge catalog (Table~SM2) and the 9 JSON-backed certificate and numerical data tables (main Tables~2--7 and Supplement Tables~SM3--SM5)---are deterministically emitted by \nolinkurl{python/generate_tables.py} with byte-for-byte \texttt{-{}-check} enforcement, while Table~1 and Table~SM1 are structural overview indices. Table~\ref{tab:sm_index} indexes all sections and companion files.
+
+\begin{table}[htbp]
+\centering
+\caption{Index of Supplementary Materials and companion clean-room archive artifacts.}
+\label{tab:sm_index}
+{\scriptsize\setlength{\tabcolsep}{3.0pt}\renewcommand{\arraystretch}{1.02}%
+\begin{tabular}{@{} >{\raggedright\arraybackslash}p{1.55cm} >{\raggedright\arraybackslash}p{3.90cm} >{\raggedright\arraybackslash}p{1.95cm} >{\raggedright\arraybackslash}p{4.45cm} @{}}
+\toprule
+Section & Companion File(s) & Artifact Type & Supporting Scope \\
+\midrule
+Section~\ref{sm:lean} & \texttt{OptimalMeasurementPaper3.lean}, \nolinkurl{_Statement.lean} & Core Lean~4 (\texttt{v4.36.0}), Table~\ref{tab:sm_lean_catalog} & Full 19-theorem zero-tactic bridge catalog, computable \texttt{CRing}/\texttt{finSum} design, \texttt{leanchecker -{}-fresh} and axiom audit \\
+Section~\ref{sm:witnesses} & \nolinkurl{data/p3_exact_certs.json}, \nolinkurl{python/generate_p3_exact_certs.py} & Exact $\Z/\Q/\F_p$ certs, Table~\ref{tab:sm_exact_witnesses} & Blind $h$-free dual-number Jacobians ($r=1..4$), $(1,3)$ blind $\Q$ witness, $(1,8)$ $\Z_{>0}$ twins, $(2,6)$ sqf deg-16, $(6,2,8)$ Bareiss det \\
+Section~\ref{sm:bench} & \nolinkurl{data/propA_noise_separation.json}, \nolinkurl{python/propA_noise_separation_bench.py} & \texttt{float64} benchmarks, Tables~\ref{tab:sm_pareto_full}--\ref{tab:sm_fold_full} & Explicit generator selection bounds, $6$-node cyclic chordal matrix $A_{\mathrm{hid}}$ and Lanczos $T_6$, full $u{=}3$ $k{=}1..6$ $\sigma$-sweep, full fold sweep \\
+Section~\ref{sm:verify} & \nolinkurl{python/verify_p3_exact_certs.py}, \nolinkurl{test_p3_hygiene_and_determinism.py}, \nolinkurl{verify_all.sh} & Clean-room verifier \& replay & Pure-stdlib \texttt{-I == -IO} AST audit, 16/16 live tamper suite, \texttt{PYTHONHASHSEED} determinism, one-command replay guide \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+% =============================================================================
+\section{Complete Core Lean~4 Theorem, Declaration, and Axiom Catalog}
+\label{sm:lean}
+% =============================================================================
+
+The Tier-(i) formalization layer (Section~\ref{sec:lean}, Theorems~\ref{thm:L1}--\ref{thm:L5}, Table~\ref{tab:lean_summary}) is compiled cleanly under \texttt{leanprover/lean4:v4.36.0}~\cite{MouraUllrich2021} with zero Mathlib dependencies:
+\begin{enumerate}
+  \item \nolinkurl{lean/OptimalMeasurementPaper3.lean} (1,215 lines; 51 \texttt{theorem} declarations, 16 \texttt{def}/structure/instance declarations): defines the minimal commutative-ring class \texttt{CRing R}, a computable finite sum \texttt{finSum} over \texttt{Fin n} avoiding \texttt{Classical.choice}, a non-vacuity \texttt{CRing Int} instance, and all constructive arithmetic, combinatorial, Laurent-polynomial, and ring-general block-matrix proofs.
+  \item \nolinkurl{lean/OptimalMeasurementPaper3_Statement.lean} (162 lines; 19 exported bridge \texttt{theorem} declarations, zero \texttt{by} tactic tokens): delegates by direct proof term to \texttt{OptimalMeasurementPaper3} so human auditors and \texttt{lake env leanchecker -{}-fresh} verify the exact published statements directly.
+\end{enumerate}
+
+Running \texttt{lake build} and \texttt{lake env leanchecker -{}-fresh} on the statement bridge \nolinkurl{OptimalMeasurementPaper3_Statement}, together with a comment-stripped scan confirming zero \texttt{sorry}, \texttt{admit}, \texttt{native\_decide}, or \texttt{bv\_decide} (and zero \texttt{by} in \nolinkurl{_Statement.lean}), plus \texttt{\#print axioms} across all 19 bridge theorems, confirms 0 build warnings and axioms restricted to \texttt{[propext, Quot.sound]} (zero \texttt{Classical.choice}; \texttt{L4c} uses zero axioms). Table~\ref{tab:sm_lean_catalog} lists all 19 exported bridge theorems.
+
+\inputfittedtable[\scriptsize]{2.4pt}{tables/sm_table1_lean_catalog.tex}
+
+% =============================================================================
+\section{Explicit Exact Witnesses and Algebraic Certificates}
+\label{sm:witnesses}
+% =============================================================================
+
+All Tier-(iii) certificates are archived with strictly zero IEEE-754 floating-point values in \nolinkurl{data/p3_exact_certs.json} (protected by canonical SHA-256). Table~\ref{tab:sm_exact_witnesses} records the full blind $h$-free dual-number Jacobian suite across $r = 1, 2, 3, 4$ alongside flagship multi-depth Trichotomy cross-validation rows confirming~\cite{Reed2026p3}. Below we print the four compact explicit exact integer/rational witnesses for human inspection.
+
+\inputfittedtable[\scriptsize]{2.8pt}{tables/sm_table2_exact_witnesses.tex}
+
+\paragraph{1. Blind Exact $\Q$ Recovery Witness at $(r, u) = (1, 3)$ (Theorem~\ref{thm:resultD})}
+For the unit path $T_8$ ($L = 8$, $m = 4$) with ground-truth tail and prefix columns
+\[
+  X_{\mathrm{true}} = \begin{pmatrix} 1 & 0 & 1 & 0 \\ 0 & 1 & 0 & 1 \\ 1 & 1 & 0 & 2 \end{pmatrix}, \qquad
+  b = \begin{pmatrix} 1 \\ 0 \\ 1 \end{pmatrix}, \qquad
+  a = \begin{pmatrix} 2 \\ 1 \\ 1 \end{pmatrix},
+\]
+forming $(A, B, C)$ via~\eqref{eq:ABC_reduced} and running Algorithm~\ref{alg:hfree_decoder}'s saturated $h$-free Gr\"obner basis $\langle \alpha^T J_0^{-1} \alpha - 1,\ P_{\mathrm{clr}} - D p_4,\ P_{\mathrm{clr}}^+ - P_{\mathrm{clr}} - D p_3,\ \mathrm{sat}\cdot D - 1\rangle$ over $\Q$ (4 auxiliary unknowns $(\alpha_1, \alpha_2, k, S)$ plus saturation variable $\mathrm{sat}$) yields a unique rational root and recovers $X_{\mathrm{blind}} = X_{\mathrm{true}}$ entry-for-entry via Chebyshev Krylov recursion.
+
+\paragraph{2. Strictly Positive Integer Twins at $(u, L) = (1, 8)$, $K = 6$, $e = 1$ (Theorem~\ref{thm:depth6_exhaustion})}
+The two strictly positive integer coupling rows
+\[
+  H_+ = (1, 1, 1, 18, 6, 1, 4, 2), \qquad
+  H_- = (1, 1, 1, 18, 6, 2, 1, 4)
+\]
+produce byte-identical $2 \times 2$ ambient port moments $R_0,\dots,R_6$ on the unit path $T_8$ \emph{and} share the identical $k = 1$ mixed reading $(R_7)_{12}$ (since both share $h_5 = 6$), demonstrating constructively over $\Z_{>0}$ that $k = 1 = e$ reading cannot separate the fiber, while the second scalar $(R_7)_{11}$ separates them with exact integer gap $\Delta(R_7)_{11} = 74$.
+
+\paragraph{3. Simultaneous Degree-$16$ Squarefree Separation at Balanced $(2, 6)$, $K = 5$}
+On a generic rational instance of balanced $(2, 6)$ ($K = 5$, $16$ complex roots), exact $\Q$ Gr\"obner multiplication matrices for all three entries $(S_2)_{11}$, $(S_2)_{22}$, and $(S_2)_{12}$ of the next hub block (stored under 0-based keys \texttt{S2\_00}, \texttt{S2\_11}, \texttt{S2\_01} in \nolinkurl{data/p3_exact_certs.json}) each have degree-$16$ squarefree characteristic polynomials ($\gcd(\chi, \chi') = 1$ over $\Q$), certifying simultaneous $16$-point separation by any single hub coordinate.
+
+\paragraph{4. Exact Integer Bareiss Hessian Witness at $(K, u, L) = (6, 2, 8)$}
+On the unit path $T_8$ ($p = 4$, $m = 4$, $e = -1$), the non-bipartite integer witness
+\[
+  H_{6,2,8} = \begin{pmatrix} 1 & 2 & 1 & 2 & 1 & 2 & 3 & 1 \\ 2 & 1 & 3 & 1 & 2 & 1 & 1 & 3 \end{pmatrix}
+\]
+admits an exact primitive integer conormal vector $y \in \Z^9$ satisfying $y^T DF_6(H_{6,2,8}) = 0$ identically over $\Z$ and fraction-free Bareiss~\cite{Bareiss1968} Hessian determinant $\det \mathcal{H} = 85{,}274{,}211{,}624{,}990{,}941{,}952 \neq 0$ (replayed directly over $\Z$ in \nolinkurl{verify_p3_exact_certs.py}).
+
+% =============================================================================
+\section{Extended Experimental-Design Diagnostics and Selection Bounds}
+\label{sm:bench}
+% =============================================================================
+
+\paragraph{Explicit Generator Selection Bounds}
+Every \texttt{float64} experiment in \nolinkurl{python/propA_noise_separation_bench.py} uses independent per-experiment SHA-256 RNG streams via \texttt{stable\_tag\_seed} (zero bare \texttt{hash()}) and exports its exact instance-acceptance bounds inside \nolinkurl{data/propA_noise_separation.json}:
+\begin{itemize}
+  \item \emph{Experiments~1 \& 1B (Balanced $K = 5$, $u \in \{1, 2, 3\}$):} SPD $A$ with $\kappa(A) \le 2.2$ (eigenvalues linearly spaced in $[1.0, 2.2]$); strictly interlacing eigenvalues $\mu_j \in (\lambda_j + 0.35\Delta_j, \lambda_j + 0.65\Delta_j)$ where $\Delta_j = \lambda_{j+1} - \lambda_j$; prefix $h_1, h_2 \sim U[0.3, 1.2]$ and $h_3$ scaled by $0.12$ ($u \le 2$) or $0.06$ ($u = 3$); all $4^u$ homotopy-continued roots accepted only if ambient $F_5$ residual $< 10^{-10}$ and pairwise Euclidean root distance $> 10^{-4}$.
+  \item \emph{Experiment~2 (Unit-path folds, $K \in \{5, 6, 7, 8\}$):} Positive fold $x_0 = b (3I_m - T_m)^{-1} e_1$ with $b = 1$, $a = 3b - (x_0)_1 + 2$, $\delta/\delta_{\max} \in \{10^{-4}, 10^{-3}, 10^{-2}, 10^{-1}, 0.5\}$, reduced tail-system Euclidean Newton residual $\|S(x) - S_{\mathrm{target}}\|_2 < 10^{-12}$ (stopping threshold $10^{-14}$; yielding entrywise ambient port-moment discrepancies $\max_{0 \le j \le K}\|R_j(H_+) - R_j(H_-)\|_{\max} \le 2.3\times 10^{-13}$ at $\rho = 10^{-4}$ and $\le 7.3\times 10^{-12}$ across all tested $\rho \le 0.5$).
+  \item \emph{Experiment~3 ($e = 1$ depth-$6$ fibers):} $(1, 8)$ positive fold slice ($\min H_{ij} = 0.047$, ambient $\max|\Delta R_{0..6}| = 7.11\times 10^{-14}$) and $(7, 16)$ rank-$111$ simultaneous-column Givens positive circle (1-based tail columns $\{3,5\}$ and $\{8,10\}$ rotated with fixed sums, triples $\{1,7,11\}$ and $\{2,6,12\}$ tied, $\min H_{ij} = 0.534$, ambient entrywise $\max_{0 \le j \le 6}\|R_j(\theta) - R_j(0)\|_{\max} = 2.91\times 10^{-11}$ around the loop and $2.18\times 10^{-11}$ between the bisected twins whose $(R_7)_{11}$ gap is zero to working precision; contrast the truly exact integer $(1, 8)$ twin pair in Section~\ref{sm:witnesses}).
+  \item \emph{Experiment~4 (Direct $6$-node cyclic chordal network):} Explicit non-tridiagonal real symmetric operator ($6$ nonzero off-tridiagonal chords, Krylov $\det = -2.0554$):
+  \[
+    A_{\mathrm{hid}} = \begin{pmatrix}
+      0.4 & 1.0 & 0.6 & 0.0 & 0.0 & 0.5 \\
+      1.0 & -0.3 & 0.9 & 0.4 & 0.5 & 0.0 \\
+      0.6 & 0.9 & 0.2 & 1.1 & 0.0 & 0.3 \\
+      0.0 & 0.4 & 1.1 & -0.5 & 0.8 & 0.4 \\
+      0.0 & 0.5 & 0.0 & 0.8 & 0.6 & 1.2 \\
+      0.5 & 0.0 & 0.3 & 0.4 & 1.2 & -0.2
+    \end{pmatrix}.
+  \]
+  Lanczos orthonormalization from $e_1$ produces $Q \in O(6)$ satisfying $Q e_1 = e_1$ and $Q^T A_{\mathrm{hid}} Q = T_6$ strictly tridiagonal with diagonal and positive subdiagonal
+  {\small\[\begin{aligned}
+    \diag(T_6) &\approx (0.400000,\, 0.609938,\, 0.609180,\, 0.538967,\, -1.099966,\, -0.858119), \\
+    \mathrm{subdiag}(T_6) &\approx (1.268858,\, 1.501871,\, 0.755021,\, 0.792215,\, 0.454721),
+  \end{aligned}\]}%
+  preserving $R_0,\dots,R_6$ to $1.42\times 10^{-14}$ across all $20 \times 16$ network instances.
+\end{itemize}
+
+Tables~\ref{tab:sm_pareto_full} and~\ref{tab:sm_fold_full} report the complete multi-$\sigma$ Pareto sweep at $(3, 7)$ and the complete fold CRLB stabilization sweep across $K = 5,\dots,8$.
+
+\inputfittedtable[\scriptsize]{4.2pt}{tables/sm_table3_pareto_full.tex}
+
+\inputfittedtable[\scriptsize]{4.5pt}{tables/sm_table4_fold_sweep.tex}
+
+% =============================================================================
+\section{Pure-Stdlib Zero-Float Verification and Clean-Room Replay}
+\label{sm:verify}
+% =============================================================================
+
+Executing \texttt{LEAN\_NUM\_THREADS=1 bash verify\_all.sh} from the archive root runs five fail-closed clean-room gates:
+\begin{enumerate}
+  \item \emph{Core Lean~4 Kernel Gate:} Compiles both standalone modules in \nolinkurl{lean/} (\texttt{OptimalMeasurementPaper3.lean} and its \nolinkurl{_Statement.lean} bridge), verifies the bridge with \texttt{lake env leanchecker -{}-fresh}, enforces zero \texttt{sorry}, \texttt{admit}, \texttt{native\_decide}, or \texttt{bv\_decide} and zero \texttt{by} in \nolinkurl{_Statement.lean}, and confirms all 19 bridge theorems depend strictly on \texttt{[propext, Quot.sound]} (zero \texttt{Classical.choice}).
+  \item \emph{AST Hygiene, \texttt{-I == -IO}, 16/16 Tampers, and Determinism:} \texttt{test\_p3\_}\allowbreak\texttt{hygiene\_}\allowbreak\texttt{and\_}\allowbreak\texttt{determinism.py} verifies via Python \texttt{ast} that the standalone verifier (\texttt{verify\_p3\_}\allowbreak\texttt{exact\_}\allowbreak\texttt{certs.py}) uses strictly stdlib imports with zero \texttt{float} literals, \texttt{float()}, true-division \texttt{/}, \texttt{assert}, or bare \texttt{hash()}, confirms byte-identical output under \texttt{-I} vs.\ \texttt{-IO} with $16/16$ live tamper rejections on \nolinkurl{data/p3_exact_certs.json}, and confirms bit-exact smoke parity across \texttt{PYTHONHASHSEED} \texttt{1} and \texttt{9999}.
+  \item \emph{Table Parity and Vector Figures:} Runs \texttt{generate\_tables.py -{}-check} across all 10 auto-generated tables (9 JSON-backed certificate/numerical tables in Tables~2--7 and SM3--SM5 plus the formal Lean~4 catalog Table~SM2; 12 tables total including overview indices Table~1 and Table~SM1) and regenerates all 3 publication vector PDFs.
+  \item \emph{Zero-Warning PDF Build:} Compiles both PDFs using the official SIAM class (\texttt{siamart251216.cls}) and style (\texttt{siamplain.bst}), failing on any LaTeX/BibTeX warning, undefined reference, or overfull/underfull hbox in either log.
+  \item \emph{Clean-Room Hygiene Gate:} Enforces zero local absolute paths across all shipped text sources.
+\end{enumerate}
+
+\bibliographystyle{siamplain}
+\bibliography{references}
+
+\end{document}
